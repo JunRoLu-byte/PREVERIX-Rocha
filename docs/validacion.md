@@ -1,6 +1,6 @@
 # Validación de PREVERIX PMV
 
-Fecha de preparación inicial: 05/12/2026. Base actual: docs/D0.md, los cuatro archivos de steering, requirements.md y design.md generados con Kiro, más las respuestas aportadas en «Texto pegado(1).txt». Herramienta de esta revisión: ChatGPT. Estado: cinco correcciones de requisitos documentadas en C y tres de diseño en C.2; cierre de trazabilidad A/B y revisión integral pendientes. design.md está presente; tasks.md no está presente en la carpeta de la spec durante esta actualización. No se acredita implementación ni pruebas de ejecución.
+Fecha de preparación inicial: 05/12/2026. Base actual: docs/D0.md, los cuatro archivos de steering y los tres archivos de la spec generados con Kiro (requirements.md, design.md y tasks.md), más las respuestas documentadas de las revisiones anteriores. Herramienta de esta revisión: ChatGPT. Estado: cinco correcciones de requisitos en C, tres de diseño en C.2 y tres del plan de tareas en C.3. Los tres archivos de la spec están presentes. La revisión del plan encuentra 57 tareas sin marcar y 107 criterios con cobertura asignada; persisten las precisiones externas enumeradas en C.3. Cierre de trazabilidad A/B y aceptación integral pendientes. No se acredita implementación ni pruebas de ejecución del producto.
 
 ## A. Del D0 a la especificación
 
@@ -206,12 +206,112 @@ Esta actualización conserva K-01 a K-05, correspondientes a requisitos, y agreg
 
 Solo se modifica este documento. Se conservan los cinco registros de requisitos y se agregan los tres de diseño. Los registros §§13.1–13.3 de design.md se usan como evidencia documental y se contrastan con sus secciones correspondientes, no como certificación de funcionamiento. Las tablas A/B continúan pendientes de cierre integral; documentar estas correcciones no completa por sí solo toda la trazabilidad.
 
+## C.3. Tres correcciones al plan de tareas generado por Kiro
+
+Se agregan KT-01 a KT-03, conservando K-01 a K-05 y KD-01 a KD-03. Fuente de los prompts: esta conversación. Evidencia del resultado: [tasks.md actual](../.kiro/specs/preverix-pmv/tasks.md), contrastado con los criterios de requirements.md y las referencias del diseño. Los resultados son resúmenes documentales del archivo disponible, no citas de una respuesta conversacional adicional de Kiro. No se ejecutó ninguna tarea del plan ni se comprobó el producto.
+
+| Registro | Prioridad | Motivo | Resultado observado |
+| --- | --- | --- | --- |
+| KT-01 | Crítica | Ciclo funcional E/V, FKs a tablas futuras, campo omitido y comprobaciones programadas antes de sus prerrequisitos. | Evaluador previo, cierre de FKs en T-019, campo `valor` incluido y dependencias reorganizadas. |
+| KT-02 | Alta | Rechazo parcial incompatible, bloqueos excesivos y liberación de reservas sin suficiente precisión. | Rechazo íntegro, configuración separada, cierre verificable del transporte y transición atómica de reservas. |
+| KT-03 | Media | Desconocidos almacenados como texto, error sobre CHECK y cobertura solo por requisito. | NULL conservado, soporte CHECK corregido con fuentes oficiales y matriz de 107 criterios más ocho invariantes. Persisten precisiones externas explícitas. |
+
+### KT-01. Dependencias y creación del esquema
+
+**Prompt enviado:**
+
+> Corrige únicamente `.kiro/specs/preverix-pmv/tasks.md`, tomando como base requirements.md y design.md actualizados.
+>
+> - Elimina la dependencia circular funcional: T-023 utiliza el evaluador E/V de T-030, pero T-030 depende de T-023 y T-024. Planifica primero el evaluador y sus comprobaciones con datos DEMO; después intégralo al registro y las correcciones.
+> - Resuelve las referencias circulares del esquema: T-015 referencia `propuesta`, creada en T-017, que depende de T-015. Planifica primero tablas y después las restricciones necesarias para cerrar esas relaciones, conservando la integridad.
+> - Añade `afirmacion_version.valor`, omitido en T-015, y verifica que las tareas contemplen todos los campos y restricciones del diseño.
+> - Corrige las dependencias de T-070 y T-072 para que sus comprobaciones comiencen después de completar las funciones que evalúan, incluidas T-047 y T-052.
+> - Coloca T-060 antes de T-052; actualmente están en la misma oleada pese a existir dependencia.
+>
+> Revisa dependencias explícitas e implícitas. Actualiza conjuntamente las tareas, el grafo Mermaid y las oleadas. Verifica documentalmente que no existan ciclos y que ninguna tarea esté programada antes que sus dependencias.
+>
+> Conserva los identificadores existentes cuando sea posible; cualquier tarea nueva tendrá un identificador nuevo. Modifica solo tasks.md, mantén todas las casillas sin marcar y no ejecutes tareas ni generes implementación. Resume los cambios y detente para revisión.
+
+**Motivo:** El plan inicial exigía usar E/V antes de construir el evaluador y cerrar FKs antes de que existieran las tablas referenciadas. Omitía el valor de la afirmación versionada. La verificación integrada dependía solo del reporte, y T-052 compartía oleada con su prerrequisito T-060.
+
+**Lo generado y comprobado:**
+
+- T-030 depende únicamente del inventario PHP T-001 y define comprobaciones DEMO del evaluador sin registro, correcciones ni integraciones. T-023 y T-024 lo consumen después.
+- T-015 incluye `valor` obligatorio; T-019 concentra el cierre de FKs diferidas, integridad y permisos una vez creadas las tablas necesarias. Las funciones consumidoras dependen de ese cierre.
+- T-052 depende de T-060, además de calificación C6, respaldo, coordinación, presupuesto, continuidad y persistencia del plan sugerido.
+- T-072 depende de los recorridos e integraciones que verifica, incluidos T-047, T-048 y T-052. T-070 depende de la integración C6, incorporación de acciones y verificación de continuidad.
+- El archivo contiene un grafo y oleadas actualizados. Una comprobación documental de las listas de dependencias de las 57 tareas permitió ordenarlas sin ciclos ni referencias que impidieran completar el orden. Esto comprueba las dependencias declaradas, no la ejecución ni la suficiencia de todas las dependencias implícitas.
+
+**Estado:** Cambios solicitados presentes documentalmente. La aceptación del esquema y sus restricciones sigue condicionada al motor autorizado y a futuras comprobaciones.
+
+### KT-02. Rechazo del extractor, bloqueos y presupuesto
+
+**Prompt enviado:**
+
+> Sobre el tasks.md actualizado, corrige las políticas operativas y los bloqueos, contrastando requirements.md, design.md y tech.md.
+>
+> - Corrige T-041: elimina la aceptación parcial de propuestas cuando una salida incumple el contrato. Conforme a R-12-CA06, planifica el rechazo íntegro de la salida, sin crear propuestas. Sincroniza comprobaciones y criterios de cierre. Si design.md mantiene una política incompatible, identifícala sin modificarlo ni cambiar requisitos silenciosamente.
+> - Separa configuración básica de PHP/base de datos de credenciales y modelos IA. T-011 no debe exigir T-004 para construir autenticación y registro manual.
+> - Limita los bloqueos de Python, SDK MCP, n8n y modelos a las tareas que realmente dependen de ellos. Separa validación local de contratos de pruebas reales con proveedores.
+> - Completa el cierre de BLQ-03: registrar una alternativa de transporte pendiente no desbloquea la integración. Incluye decisión y comprobación verificable del transporte antes de declarar resuelto el bloqueo.
+> - Precisa T-053: una reserva solo puede liberarse si se confirma que no comenzó ningún envío. Define una transición atómica que evite carreras entre expiración y autorización. Los intentos en vuelo o con recepción incierta conservan su consumo y no se reenvían con el mismo identificador.
+>
+> Mantén Gemini principal, Groq únicamente según tech.md, máximo 20 intentos físicos combinados y contexto máximo de 8 000 caracteres. Actualiza las dependencias, bloqueos, grafo y oleadas afectados.
+>
+> Modifica únicamente tasks.md. Conserva todas las casillas sin marcar; no instales, pruebes el producto, llames proveedores ni generes implementación. Resume los cambios y contradicciones pendientes y detente para revisión.
+
+**Motivo:** T-041 mezclaba rechazo parcial y cero propuestas ante salida inválida. T-011 y BLQ-02 hacían depender el núcleo manual de servicios externos. T-003 podía terminar sin resolver el transporte y T-053 no explicitaba suficientemente la condición de no envío para liberar cupo.
+
+**Lo generado y comprobado:**
+
+- T-041 y T-042 exigen cero propuestas nuevas ante salida inválida, incluido lote mixto; un guardado fallido revierte todo el lote. La evidencia de rechazo se mantiene restringida y separada de registros operativos.
+- T-011 es configuración básica independiente de modelos y claves externas; T-006 separa MCP/n8n y T-007 separa credenciales y modelos candidatos IA. T-004, T-008 y T-009 califican proveedores por componente sin bloquear la construcción del núcleo manual.
+- T-041 y T-060 son validaciones locales; T-048 y T-052 cubren recorridos reales separados. T-046 prevé apoyo C5 con respuestas DEMO y T-009 su habilitación real cuando corresponda.
+- T-003 requiere decisión y evidencia de arranque, autenticación, lectura DEMO y denegación sin token sobre el transporte objetivo. Una alternativa pendiente o una prueba fallida mantienen BLQ-03 abierto.
+- T-053 especifica la competencia atómica entre inicio y anulación: si gana la anulación, libera solo reserva sin consumo; si gana el inicio, consume una vez y bloquea la anulación. En vuelo o recepción incierta mantienen consumo y no reenvían el mismo ID. Incluye 19+1, concurrencia y respuestas tardías.
+
+**Estado:** Resultados observados en tareas y condiciones de cierre. El apartado final de tasks.md registra que el diseño ya contempla rechazo íntegro; esto describe su estado actual, sin atribuir aquí modificaciones a otros archivos. La compatibilidad efectiva de integraciones y los escenarios de presupuesto no están probados por esta revisión.
+
+### KT-03. Precisión técnica, trazabilidad y cierre documental
+
+**Prompt enviado:**
+
+> Revisa el tasks.md resultante y completa estas correcciones:
+>
+> - Corrige T-021: conserva NULL para los datos desconocidos cuando así lo establece design.md y muestra “desconocido” en la interfaz, sin imponer esa cadena como dato almacenado.
+> - Revisa T-005 y BLQ-01: elimina la afirmación general de que MariaDB 10.4 carece de CHECK. Verifica el soporte y sus condiciones mediante documentación oficial y cita la fuente. Mantén pendiente la decisión MySQL/MariaDB; esta corrección no autoriza sustituir el motor exigido. Identifica las secciones incorrectas de design.md sin modificarlas.
+> - Completa una matriz por cada criterio de aceptación existente: criterio → tarea de implementación → tarea o comprobación de verificación. Incluye también INV-1 a INV-8. No presentes los doce escenarios de T-070 como cobertura completa de todos los criterios.
+> - Reutiliza comprobaciones existentes cuando cubran varios criterios y señala cualquier criterio sin cobertura. No marques como opcionales las comprobaciones necesarias para aceptar requisitos o invariantes.
+> - Comprueba que cada tarea tenga entregable, dependencias, bloqueos, referencias exactas al diseño y condición observable de cierre. Revisa nuevamente la consistencia entre tareas, grafo y oleadas.
+>
+> Finaliza con una tabla de correcciones realizadas, criterios pendientes de cobertura y contradicciones que permanezcan en otros documentos. No declares resuelto lo que siga pendiente fuera de tasks.md.
+>
+> Modifica solo tasks.md, conserva todas las casillas sin marcar y no ejecutes tareas, pruebas del producto, instalaciones ni llamadas a proveedores. No generes código, SQL ejecutable ni workflows. Detente para revisión.
+
+**Motivo:** T-021 cambiaba la convención de almacenamiento de desconocidos. T-005 y BLQ-01 propagaban una afirmación técnica incorrecta sobre CHECK. La matriz anterior asignaba tareas a requisitos generales, sin demostrar cobertura individual de sus criterios, y doce escenarios no justificaban por sí solos toda la aceptación.
+
+**Lo generado y comprobado:**
+
+- T-021 conserva `NULL` para autor, sección y fechas/tipo desconocidos y muestra la etiqueta en interfaz; las filas R-06-CA01 e INV-4 contemplan comprobar persistencia y presentación.
+- T-005, T-019 y el cierre documental reconocen soporte CHECK de MariaDB bajo su configuración efectiva y mantienen pendiente el motor exigido. El plan cita [notas oficiales de MariaDB 10.2](https://mariadb.com/docs/release-notes/community-server/old-releases/10.2/what-is-mariadb-102) y [configuración check_constraint_checks](https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables#check_constraint_checks). Estas referencias no equivalen a una comprobación del motor instalado.
+- «Cobertura por criterio de aceptación» contiene 107 identificadores únicos con implementación, verificación y resultado observable previsto. Se contrastaron con los 107 criterios identificados en requirements.md, sin criterios ausentes en la matriz. Incluye además ocho filas de invariantes.
+- T-070 exige evidencia para todos los casos de cada criterio; las doce comprobaciones generales solo se reutilizan cuando corresponden. T-071 cubre invariantes locales y añade evidencia integrada de INV-7 mediante T-070, cotejada al cerrar T-073.
+- «Cierre de la revisión documental» identifica contradicciones externas y casos cuyo cierre depende de precisiones; no afirma aceptación completa por el mero hecho de asignar tareas.
+
+**Pendientes preservados por el plan:** advertencias incorrectas sobre MariaDB en design.md; asociación de propuesta pendiente con celda para R-03-CA03; nomenclatura de confianza, fuentes y referencias versionadas en C6; coherencia de UUID frente a ejemplos OP-; ausencia de fecha del dato frente a fecha efectiva o cese en R-06; redacción de estados de acción en R-14-CA04; decisión de motor y evidencia de transporte/modelos. Su enumeración documenta las brechas, no las resuelve.
+
+**Estado:** Cobertura documental asignada y correcciones observadas, con 57 tareas y ninguna casilla marcada. La asignación de los 107 criterios no acredita que sean conformes: los casos con contradicciones o sin evidencia continúan pendientes.
+
+### Alcance de esta actualización del registro de tareas
+
+Solo se modifica validacion.md. Se conservan los registros anteriores y se agregan los prompts completos, motivos y resultados KT-01 a KT-03. La inspección y comprobación de estructura/dependencias son documentales; no ejecutan instalaciones, integraciones, proveedores ni pruebas del PMV. Las tablas A/B y el cierre integral continúan sujetos a revisión y evidencia.
+
 ## D. Registro de uso de IA
 
 | Herramienta | Uso real en esta preparación | Estado |
 | --- | --- | --- |
 | ChatGPT | Lectura de D0 y Documento 2; redacción de README, steering, ADR, validación, PDF y empaquetado. | Utilizado. |
-| Kiro | Generación y corrección de requirements.md y design.md mediante los prompts registrados en C y C.2. | Cinco correcciones de requisitos y tres de diseño documentadas; tasks.md no presente durante esta revisión. |
+| Kiro | Generación y corrección de requirements.md, design.md y tasks.md mediante los prompts registrados en C, C.2 y C.3. | Cinco correcciones de requisitos, tres de diseño y tres del plan documentadas. tasks.md contiene 57 tareas sin casillas marcadas; ejecución y aceptación del producto pendientes. |
 | Gemini / Groq | Proveedores del futuro producto, no herramientas usadas para simular hechos. | No ejecutados en esta preparación. |
 
 
@@ -233,4 +333,4 @@ tareas ni código todavía.
 
 ## Comprobación de cierre del Día 2
 
-README y steering preparados; dos ADR con sus cuatro partes y D0.pdf incluidos. requirements.md y design.md generados: cinco correcciones de requisitos y tres de diseño documentadas con prompts, motivos y resultados observados en C y C.2. La precedencia de K-02 tiene tratamiento documental en design.md §§1.1 y 4.4. Queda completar equipo y responsabilidades; verificar versiones/modelos y resolver el motor MySQL/MariaDB y la compatibilidad n8n–MCP; cerrar la revisión integral de requisitos y diseño; actualizar A/B con referencias existentes; generar y revisar tareas después de aprobar el diseño; revisar enlaces/secretos y publicar el repositorio cuando corresponda. Esta revisión no acredita implementación ni calificación final.
+Los tres archivos de la spec están generados. Este registro conserva cinco correcciones de requisitos, tres de diseño y tres del plan, con prompts, motivos y resultados documentales. La precedencia de K-02 tiene tratamiento en design.md §§1.1 y 4.4. tasks.md asigna implementación y verificación a 107 criterios y ocho invariantes, mantiene 57 tareas sin marcar y explicita contradicciones externas. Queda resolver esas precisiones, la decisión del motor y la evidencia de versiones/modelos y transporte; cerrar A/B con referencias verificadas y la revisión integral de la spec. El cierre de documentación del Día 2 no exige ejecutar este plan: las tareas de implementación y pruebas pertenecen a una etapa posterior autorizada. Esta revisión no acredita funcionamiento del producto ni calificación final.

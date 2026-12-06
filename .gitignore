@@ -1,0 +1,24 @@
+# Configuración local y credenciales
+.env
+.env.*
+!.env.example
+passwords.txt
+properties.ini
+*.key
+*.pem
+
+# Estado de ejecución y datos locales
+.local/
+.n8n/
+*.log
+
+# Entornos virtuales y caché de Python (servidor MCP)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Archivos locales del sistema
+Thumbs.db
+Desktop.ini
+.DS_Store
