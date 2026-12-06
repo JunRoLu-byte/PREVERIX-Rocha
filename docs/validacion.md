@@ -1,38 +1,43 @@
 # Validación de PREVERIX PMV
 
-Fecha de preparación inicial: 05/12/2026. Base actual: docs/D0.md, los cuatro archivos de steering y los tres archivos de la spec generados con Kiro (requirements.md, design.md y tasks.md), más las respuestas documentadas de las revisiones anteriores. Herramienta de esta revisión: ChatGPT. Estado: cinco correcciones de requisitos en C, tres de diseño en C.2 y tres del plan de tareas en C.3. Los tres archivos de la spec están presentes. La revisión del plan encuentra 57 tareas sin marcar y 107 criterios con cobertura asignada; persisten las precisiones externas enumeradas en C.3. Cierre de trazabilidad A/B y aceptación integral pendientes. No se acredita implementación ni pruebas de ejecución del producto.
+Fecha de preparación inicial: 05/12/2026. **Resultado de la revisión: verificado documentalmente.** Las secciones A y B trazan 15 requisitos, 107 criterios y ocho invariantes a la especificación y al plan. C.4 recoge las comprobaciones realizadas sobre el repositorio y sus límites. La implementación, las pruebas del PMV y los bloqueos técnicos siguen pendientes.
 
 ## A. Del D0 a la especificación
 
-| Requisito del D0 | Obligación | ID que se debe conservar en requirements.md | Estado de verificación |
-| --- | --- | --- | --- |
-| R-01 | Fuente obligatoria desde guardar la afirmación/propuesta. | R-01 | Pendiente de generar y verificar criterios. |
-| R-02 | Cargo/persona/vínculo separados y título/idioma/traducción distintos. | R-02 | Pendiente de generar y verificar criterios. |
-| R-03 | Nueve celdas, causas y tareas sin exhaustividad ni inexistencia. | R-03 | Pendiente de generar y verificar criterios. |
-| R-04 | Corroboración con independencia revisada, sin copias. | R-04 | Pendiente de generar y verificar criterios. |
-| R-05 | E5 y pertinencia separada de confianza. | R-05 | Pendiente de generar y verificar criterios. |
-| R-06 | Fechas y tres vigencias conforme a la actualidad del atributo. | R-06 | Pendiente de generar y verificar criterios. |
-| R-07 | Fuentes oficiales, DEMO- y minimización. | R-07 | Pendiente de generar y verificar criterios. |
-| R-08 | Datos no confiables, validación JSON y revisión humana. | R-08 | Pendiente de generar y verificar criterios. |
+Se cotejaron R-01 a R-08 del D0 §E y R-09 a R-15 del D0 §J con los criterios, el diseño y el plan. **Verificado** indica que la referencia existe y tiene una comprobación planificada. La ejecución de todos los criterios permanece pendiente. [D0](D0.md) · [Requisitos](../.kiro/specs/preverix-pmv/requirements.md) · [Diseño](../.kiro/specs/preverix-pmv/design.md) · [Matriz del plan](../.kiro/specs/preverix-pmv/tasks.md#cobertura-por-criterio-de-aceptación).
 
-Esta tabla conserva el mapeo inicial; sus estados pendientes corresponden a la preparación anterior y aún deben actualizarse mediante la revisión integral de los criterios reales. requirements.md ya existe y la sección C documenta la revisión específica de cinco correcciones. No renumerar por reutilizar el paquete de veinte requisitos de una revisión anterior: la base actual propone R-09-R-15 con significados propios.
+| Requisito | Obligación del D0 | Criterios trazados en la spec | Evidencia de diseño | Tareas previstas | Resultado documental |
+| --- | --- | --- | --- | --- | --- |
+| R-01 | Fuente registrada antes de guardar afirmaciones o propuestas. | R-01-CA01 a R-01-CA04 | §3.2 (`afirmacion_version.fuente_principal_id` y `propuesta.fuente_id`); §§5.1, 6.3 | T-015, T-023, T-041, T-042, T-043 | Verificado |
+| R-02 | Cargo, persona y vínculo separados; título original, idioma y traducción independientes. | R-02-CA01 a R-02-CA06 | §3.2 (`cargo`, `persona`, `vinculo.cargo_id`); §8.3 | T-014, T-022, T-028, T-033 | Verificado |
+| R-03 | Nueve celdas con estado, causa y prioridad de investigación. | R-03-CA01 a R-03-CA09 | §§4.3–4.4; §5.2 (auditor) | T-026, T-031, T-032, T-045 | Verificado con observación. R-03-CA03 conserva el caso de una propuesta pendiente sin asociación de celda definida. |
+| R-04 | Corroboración independiente, revisada y sin duplicar el mismo original. | R-04-CA01 a R-04-CA06 | §3.2 (`afirmacion_fuente`); §4.1 (precedencia E) | T-023, T-025, T-030 | Verificado |
+| R-05 | E5 visible y pertinencia independiente de la confianza. | R-05-CA01 a R-05-CA05 | §§4.1, 5.3, 8.6 (inferencias, pertinencia y confianza) | T-060, T-061, T-062 | Verificado con observación. R-05-CA02 conserva la discrepancia de nombre y forma de confianza en C6. |
+| R-06 | Fechas diferenciadas y tres estados de vigencia. | R-06-CA01 a R-06-CA07 | §3.2 (`fuente`, `afirmacion_version` y `evaluacion`); §§4.2–4.2.3 | T-021, T-023, T-030, T-033, T-064 | Verificado con observación. Falta conciliar R-06-CA02 y R-06-CA03 y el resumen de §10.1 para casos con fecha efectiva. |
+| R-07 | Aislamiento DEMO/real, fuentes oficiales, datos permitidos y minimización. | R-07-CA01 a R-07-CA06 | §§2.2, 3.2 (`persona.identificador`), 8.7 y 9.4 | T-010, T-022, T-035, T-064 | Verificado |
+| R-08 | Texto como dato, validación del extractor y continuidad del registro manual. | R-08-CA01 a R-08-CA06 | §§5.1, 6.3, 8.4 y 9.3–9.5 | T-041, T-042, T-044, T-055; T-072 verifica continuidad | Verificado |
+| R-09 | Directorio filtrado por intersección y entorno, con E/V visibles. | R-09-CA01 a R-09-CA08 | §8.3 (directorio y mapa) | T-033, T-034, T-035 | Verificado |
+| R-10 | Ficha del expediente y decisiones consultables en su entorno. | R-10-CA01 a R-10-CA06 | §§3.2 (`expediente` y `expediente_version`), 8.1 y 9.5 | T-013, T-020 | Verificado |
+| R-11 | Corrección atómica, versión activa única e historial íntegro. | R-11-CA01 a R-11-CA08 | §§3.2–3.3.5 (versiones y punteros), 8.1 | T-019, T-020, T-024, T-060 | Verificado |
+| R-12 | Propuestas antes de aprobación, revisión humana y rechazo completo de salidas inválidas. | R-12-CA01 a R-12-CA08 | §3.2 (`propuesta` y `revision`); §§5.1, 8.4 y 9.4 | T-041, T-042, T-043, T-044, T-048 | Verificado. El diseño ya recoge el rechazo íntegro y la evidencia de auditoría restringida. |
+| R-13 | Auditor determinista, continuidad y resultado parcial con causa. | R-13-CA01 a R-13-CA07 | §§4.4, 5.2, 7.2, 8.5 y 9.5 | T-045, T-046, T-053, T-055; T-072 verifica continuidad | Verificado con observación. Los ejemplos de C5 de §5.2 todavía usan IDs `OP-...` frente al UUID de §5.0. |
+| R-14 | Plan R01, registro expreso de acciones y reporte imprimible. | R-14-CA01 a R-14-CA11 | §§3.2 (`plan_sugerido` y `accion_historial`), 5.3, 6.1, 8.6–8.7 | T-027, T-050, T-052, T-060, T-061, T-062, T-063, T-064 | Verificado con observación. R-14-CA01, CA04 y CA06 mantienen las precisiones de C6 y estados de acción. |
+| R-15 | Respaldo Groq por agotamiento confirmado, con presupuesto y contrato comunes. | R-15-CA01 a R-15-CA10 | §§6.2.4, 7.1–7.3 (clasificación, intentos y contexto) | T-004, T-008, T-047, T-052, T-053; T-009 para habilitar apoyo real de C5 | Verificado con observación. R-15-CA08 hereda las precisiones de C6. La calificación real sigue pendiente. |
 
 ## B. Trazabilidad de invariantes
 
-Los ocho invariantes existen en reglas-preverix.md. El requisito y elemento de diseño siguientes son destinos exigidos, todavía no comprobados en archivos Specs. Completar las dos columnas de evidencia antes de declarar trazabilidad cerrada.
+Se cotejaron los ocho invariantes del D0 §I y del steering con sus criterios en la spec, elementos concretos del diseño y comprobaciones previstas. **Verificado** expresa trazabilidad documental. Los escenarios locales de T-071 y el escenario integrado de INV-7 siguen pendientes de ejecución. [Invariantes del steering](../.kiro/steering/reglas-preverix.md#ocho-invariantes-obligatorios) · [Diseño §10.2](../.kiro/specs/preverix-pmv/design.md#102-invariante--elemento-y-escenario) · [Matriz de invariantes](../.kiro/specs/preverix-pmv/tasks.md#invariantes).
 
-| Invariante | Requisito previsto del D0 | Criterio real de requirements.md | Elemento que debe existir en design.md | Verificación real |
-| --- | --- | --- | --- | --- |
-| INV-1 | R-01 | Pendiente | Fuente obligatoria, FK, fragmento y guardado PHP; ADR-001. | Pendiente |
-| INV-2 | R-02 | Pendiente | Cargo: titulo_original, idioma y traduccion separados. | Pendiente |
-| INV-3 | R-02 | Pendiente | Cargo, Persona y Vinculo distintos; cargo opcional. | Pendiente |
-| INV-4 | R-06 | Pendiente | Fuente: fecha_consulta obligatoria y fecha_dato opcional. | Pendiente |
-| INV-5 | R-05, R-06, R-09 | Pendiente | E1–E7, V1–V3 y salida E5 diferenciada. | Pendiente |
-| INV-6 | R-11 | Pendiente | Versiones de ficha/afirmación, puntero único e historial; ADR-002. | Pendiente |
-| INV-7 | R-08, R-14 | Pendiente | Validador y separación instrucciones/datos en extractor y agente. | Pendiente |
-| INV-8 | R-07 | Pendiente | Persona con DEMO- y sin campos de contacto personal. | Pendiente |
-
-Al cerrar esta tabla, cada celda citará ID de criterio y encabezado, entidad/campo o componente que efectivamente aparezca en design.md. Un nombre propuesto en ADR o steering no demuestra existencia en ese archivo. Exigir coincidencia de expediente y entorno en las referencias.
+| Invariante | Requisito del D0 | Criterios de la spec | Evidencia de diseño | Comprobación prevista | Resultado documental |
+| --- | --- | --- | --- | --- | --- |
+| INV-1 | R-01 | R-01-CA01, R-01-CA04 | §3.2 (`afirmacion_version.fuente_principal_id` y `propuesta.fuente_id`); §6.3 (PHP); ADR-001. | T-071, INV-1; T-070, R-01-CA03/CA04. | Verificado |
+| INV-2 | R-02 | R-02-CA03, R-02-CA05 | §3.2 (`cargo.titulo_original`, `idioma`, `traduccion`). | T-071, INV-2; reutiliza los casos R-02-CA03/CA05. | Verificado |
+| INV-3 | R-02 | R-02-CA01, R-02-CA02, R-02-CA04 | §3.2 (`cargo`, `persona` y `vinculo`; `cargo_id` admite NULL); §8.3. | T-071, INV-3; casos de cargo sin titular y persona sin cargo. | Verificado |
+| INV-4 | R-06 | R-06-CA01, R-06-CA05, R-06-CA07 | §3.2 (`fuente.fecha_consulta` obligatoria, `fecha_dato` y `fecha_tipo` nullable); §4.2. | T-071, INV-4; reutiliza la comprobación prevista en T-021. | Verificado |
+| INV-5 | R-05, R-06, R-09 | R-05-CA01, R-06-CA03, R-06-CA06, R-09-CA03 | §§3.2 (`evaluacion.estado_e` y `vigencia_v`), 4.5 y 8.3/8.6/8.7 (E5, estados visibles). | T-071, INV-5; casos R-05-CA01 y R-06-CA06. | Verificado |
+| INV-6 | R-11 | R-11-CA01, R-11-CA03, R-11-CA04, R-11-CA05 | §3.2 (`afirmacion_version`, `expediente_version` y `accion_historial`); §§3.3.2–3.3.6; ADR-002. | T-071, INV-6; reutiliza la comprobación 3 de T-070. | Verificado |
+| INV-7 | R-08, R-14 | R-08-CA01, R-08-CA06, R-14-CA05 | §§5.1, 5.3 y 9.3 (instrucciones como datos y validación PHP). | T-071 para casos locales; T-070, comprobación 7, para integración C6. | Verificado |
+| INV-8 | R-07 | R-07-CA01, R-07-CA02 | §3.2 (`persona.identificador` y ausencia de campos de contacto personal); §§4.5 y 9.4. | T-071, INV-8; reutiliza los casos R-07-CA01/CA02. | Verificado |
 
 ## C. Cinco correcciones a Kiro
 
@@ -204,9 +209,9 @@ Esta actualización conserva K-01 a K-05, correspondientes a requisitos, y agreg
 
 ### Alcance de esta actualización de validación
 
-Solo se modifica este documento. Se conservan los cinco registros de requisitos y se agregan los tres de diseño. Los registros §§13.1–13.3 de design.md se usan como evidencia documental y se contrastan con sus secciones correspondientes, no como certificación de funcionamiento. Las tablas A/B continúan pendientes de cierre integral; documentar estas correcciones no completa por sí solo toda la trazabilidad.
+Solo se modifica este documento. Se conservan los cinco registros de requisitos y se agregan los tres de diseño. Los registros §§13.1–13.3 de design.md se usan como evidencia documental y se contrastan con sus secciones correspondientes, no como certificación de funcionamiento. La trazabilidad documental actualizada figura en A y B. La aceptación del producto requiere las comprobaciones del plan.
 
-## C.3. Tres correcciones al plan de tareas generado por Kiro
+## C.3. Tres correcciones al plan de tareas
 
 Se agregan KT-01 a KT-03, conservando K-01 a K-05 y KD-01 a KD-03. Fuente de los prompts: esta conversación. Evidencia del resultado: [tasks.md actual](../.kiro/specs/preverix-pmv/tasks.md), contrastado con los criterios de requirements.md y las referencias del diseño. Los resultados son resúmenes documentales del archivo disponible, no citas de una respuesta conversacional adicional de Kiro. No se ejecutó ninguna tarea del plan ni se comprobó el producto.
 
@@ -304,14 +309,27 @@ Se agregan KT-01 a KT-03, conservando K-01 a K-05 y KD-01 a KD-03. Fuente de los
 
 ### Alcance de esta actualización del registro de tareas
 
-Solo se modifica validacion.md. Se conservan los registros anteriores y se agregan los prompts completos, motivos y resultados KT-01 a KT-03. La inspección y comprobación de estructura/dependencias son documentales; no ejecutan instalaciones, integraciones, proveedores ni pruebas del PMV. Las tablas A/B y el cierre integral continúan sujetos a revisión y evidencia.
+Solo se modifica validacion.md. Se conservan los registros anteriores y se agregan los prompts completos, motivos y resultados KT-01 a KT-03. La inspección y comprobación de estructura/dependencias son documentales; no ejecutan instalaciones, integraciones, proveedores ni pruebas del PMV. Las comprobaciones documentales de A y B y sus límites figuran en C.4.
+
+## C.4. Resultado verificado en el repositorio
+
+| Ámbito | Comprobación realizada | Resultado |
+| --- | --- | --- |
+| Trazabilidad A/B | Comparación de los identificadores de `requirements.md` con la matriz de `tasks.md` y cotejo de las referencias al diseño. | **Verificado.** 15 requisitos, 107 criterios y 8 invariantes con tareas y comprobaciones asignadas. |
+| Dependencias de la spec | Comparación de las listas por tarea con el grafo Mermaid y las oleadas. Se revisaron los cinco campos de cada tarea y que toda dependencia estuviera en una oleada anterior. | **Verificado.** 57 tareas, 169 dependencias y 24 oleadas, sin ciclos. Las 261 casillas siguen sin marcar. |
+| Diseño C4 | Lectura de §§5.1 y 9.4 y análisis de los tres ejemplos JSON de C4. Se verificó que los fragmentos del ejemplo válido son literales y que el error de un fragmento invalida el lote. | **Verificado documentalmente.** Rechazo íntegro y auditoría restringida reflejados en el diseño y el plan. La comprobación del producto prevista en R-12-CA06 sigue pendiente. |
+| Enlaces del README | Resolución de los enlaces internos y comprobación de los encabezados enlazados. Se cotejaron las cifras del plan con la spec. | **Verificado.** 19 enlaces, cifras concordantes con el plan. [README](../README.md). |
+| Exclusiones de Git | `git check-ignore` sobre rutas ilustrativas de entorno, XAMPP, n8n, respaldos locales, Python y registros. Se comprobaron rutas publicables de documentación, spec, migraciones y workflows, y los archivos ya rastreados. | **Verificado.** Las rutas locales de ejemplo coincidieron con las reglas. Las rutas publicables probadas y los archivos rastreados quedaron fuera de las exclusiones. [.gitignore](../.gitignore). |
+
+El resultado verificado corresponde a archivos, referencias y reglas de Git. La decisión MySQL/MariaDB, la comprobación de versiones, el transporte n8n–MCP, la compatibilidad de los modelos y los casos con precisiones de diseño pendientes conservan el estado registrado en el plan. Los criterios y los invariantes requieren sus pruebas de producto para cerrar la aceptación. [Bloqueos del plan](../.kiro/specs/preverix-pmv/tasks.md#bloqueos-del-plan) · [Cierre documental](../.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
 
 ## D. Registro de uso de IA
 
 | Herramienta | Uso real en esta preparación | Estado |
 | --- | --- | --- |
 | ChatGPT | Lectura de D0 y Documento 2; redacción de README, steering, ADR, validación, PDF y empaquetado. | Utilizado. |
-| Kiro | Generación y corrección de requirements.md, design.md y tasks.md mediante los prompts registrados en C, C.2 y C.3. | Cinco correcciones de requisitos, tres de diseño y tres del plan documentadas. tasks.md contiene 57 tareas sin casillas marcadas; ejecución y aceptación del producto pendientes. |
+| Kiro | Generación de la base de `requirements.md`, `design.md` y `tasks.md`. | Se conserva el registro de prompts, motivos y resultados documentales en C, C.2 y C.3. |
+| Codex | Correcciones documentales del plan y diseño C4, actualización de README y `.gitignore` y comprobación de la trazabilidad del repositorio. | Los resultados verificados y sus límites se registran en C.4. |
 | Gemini / Groq | Proveedores del futuro producto, no herramientas usadas para simular hechos. | No ejecutados en esta preparación. |
 
 
@@ -333,4 +351,6 @@ tareas ni código todavía.
 
 ## Comprobación de cierre del Día 2
 
-Los tres archivos de la spec están generados. Este registro conserva cinco correcciones de requisitos, tres de diseño y tres del plan, con prompts, motivos y resultados documentales. La precedencia de K-02 tiene tratamiento en design.md §§1.1 y 4.4. tasks.md asigna implementación y verificación a 107 criterios y ocho invariantes, mantiene 57 tareas sin marcar y explicita contradicciones externas. Queda resolver esas precisiones, la decisión del motor y la evidencia de versiones/modelos y transporte; cerrar A/B con referencias verificadas y la revisión integral de la spec. El cierre de documentación del Día 2 no exige ejecutar este plan: las tareas de implementación y pruebas pertenecen a una etapa posterior autorizada. Esta revisión no acredita funcionamiento del producto ni calificación final.
+**Verificado documentalmente.** La spec está presente y las tablas A/B reflejan la trazabilidad comprobada. El grafo y las oleadas coinciden con las dependencias de las 57 tareas. Los 19 enlaces del README y las exclusiones de Git probadas figuran en C.4.
+
+Quedan pendientes las precisiones documentales y las decisiones técnicas registradas en el plan. La implementación y la evidencia de aceptación del producto corresponden a una etapa posterior. [Cierre de la revisión documental](../.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
