@@ -10,11 +10,11 @@ Una instalación D3 necesita `database/migrations/dia4_001.sql` una sola vez por
 
 Las propuestas válidas quedan pendientes de revisión. «Aceptar e incorporar» crea fuente vinculada, versión, evaluación E/V y revisión de forma atómica; el botón de rechazo conserva la propuesta. Para vínculos, el operador identifica persona y cargo/unidad a partir del fragmento. Las inferencias requieren bases versionadas y razonamiento. La ausencia de fecha conserva V2; una fecha reciente por sí sola no acredita actualidad.
 
-El servidor MCP se instala y conecta siguiendo [mcp/README.md](mcp/README.md); su configuración VS Code está en `.vscode/mcp.json`. Usa una cuenta propia con SELECT sobre tres vistas, distinta de PHP. [scripts/d4-activar-mcp.php](scripts/d4-activar-mcp.php) prepara las vistas/cuenta local con el perfil administrativo existente y guarda el secreto solo en `.env`; no usarlo para migrar D3.
+El servidor MCP se instala y conecta siguiendo [mcp/README.md](mcp/README.md); su configuración para Antigravity está en [.mcp.json](.mcp.json) y para VS Code en `.vscode/mcp.json`. Usa una cuenta propia con `SELECT` sobre tres vistas (`v_preverix_mcp_cargos`, `v_preverix_mcp_unidades` y `v_preverix_mcp_afirmaciones`), distinta de PHP. [scripts/d4-activar-mcp.php](scripts/d4-activar-mcp.php) prepara las vistas/cuenta local con el perfil administrativo existente y guarda el secreto solo en `.env`; no usarlo para migrar D3.
 
-Las comprobaciones rápidas y las pruebas académicas aún pendientes se distinguen en [pruebas-dia4.md](docs/pruebas-dia4.md). El prompt del equipo y la configuración Gemini son necesarios para demostrar extracción IA real; no están sustituidos por respuestas simuladas.
+Las comprobaciones rápidas y las pruebas académicas aún pendientes se distinguen en [pruebas-dia4.md](docs/pruebas-dia4.md). El prompt del equipo (`prompts/extractor_v3.md`) y la configuración Groq/Gemini son necesarios para demostrar extracción IA real; no están sustituidos por respuestas simuladas.
 
-**Estado del proyecto.** P1–P4 implementadas: ficha, directorio, detalle y registro/corrección de afirmaciones. P4 conserva el historial y controla reenvíos y conflictos. Para levantar el núcleo manual desde cero, sigue [Instalación reproducible](#instalación-reproducible). Si ya tienes una instalación con datos, consulta [P4](#p4--registrar-o-corregir-afirmaciones) para aplicar sus permisos adicionales.
+**Estado del proyecto.** P1–P5 y el servidor MCP están implementados: ficha, directorio, detalle, registro/corrección de afirmaciones, extracción asistida con IA y consulta MCP de solo lectura en DEMO. P4 conserva el historial y controla reenvíos y conflictos; P5 incorpora propuestas verificadas con aprobación humana previa. Para levantar toda la aplicación desde cero (núcleo P1–P4, migraciones P5 y servidor MCP), sigue [Instalación reproducible](#instalación-reproducible). Si ya tienes una instalación con datos, aplica únicamente las migraciones y permisos descritos en [P4](#p4--registrar-o-corregir-afirmaciones) y [Paso 3b](#3b-migrar-d4-y-conceder-permisos-de-p5-y-mcp).
 
 El plan contiene **57 tareas en 24 oleadas**, con implementación y verificación previstas para **107 criterios y 8 invariantes**. El progreso verificado y los casos que necesitan aclaración están en el [plan de tareas](.kiro/specs/preverix-pmv/tasks.md) y el [cierre de la revisión documental](.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
 
@@ -60,15 +60,16 @@ Mantén los respaldos de bases, exportaciones con datos reales y demás material
 
 ## Instalación reproducible
 
-Este procedimiento instala el núcleo manual P1–P4 en Windows con PowerShell. No requiere Composer, Node.js, Python, MCP, n8n ni claves de IA. Ejecuta los comandos de terminal desde la raíz del repositorio; los bloques `sql` se ejecutan dentro del cliente `mysql`.
+Este procedimiento instala el PMV completo en Windows con PowerShell: núcleo manual P1–P4, extensiones D4/P5 (esquema, permisos y claves IA) y servidor MCP de solo lectura en Python. No requiere Composer ni Node.js; Python y las claves IA solo son necesarios para el servidor MCP y la extracción real en P5. Ejecuta los comandos de terminal desde la raíz del repositorio; los bloques `sql` se ejecutan dentro del cliente `mysql`.
 
 La carga inicial requiere una instancia MySQL donde **no existan `preverix_demo` ni `preverix_real`**. El esquema y la semilla son para una instalación nueva y no constituyen una migración. Si ya existen datos, conserva esa instalación y prepara otra instancia para reproducir la carga y las pruebas; no vuelvas a importar estos archivos sobre ella.
 
 ### 1. Preparar los requisitos y descargar el proyecto
 
 - Git para clonar, o una copia ZIP del repositorio descomprimida.
-- PHP **8.2 o posterior**, con `PDO`, `pdo_mysql`, `mbstring` y `session` habilitados. El entorno registrado usa PHP CLI 8.2.12 de XAMPP.
+- PHP **8.2 o posterior**, con `PDO`, `pdo_mysql`, `mbstring`, `curl` (para llamadas a Groq/Gemini en P5) y `session` habilitados. El entorno registrado usa PHP CLI 8.2.12 de XAMPP.
 - MySQL Community Server **8.0.16 o posterior** y su cliente `mysql`, capaz de interpretar `DELIMITER`. El entorno registrado usa MySQL 8.4.13. La cuenta administradora debe poder crear bases, tablas, vistas, disparadores y usuarios, y conceder permisos.
+- Python **3.11 o posterior** (opcional para P1–P4; obligatorio para el servidor MCP en `mcp/`).
 - Un navegador y los puertos locales 3306 para MySQL y 8000 para PHP, o los puertos alternativos que configures.
 
 XAMPP puede proporcionar PHP. Su servicio de base de datos puede ser MariaDB: **MariaDB no es compatible con esta instalación**. Inicia el servicio de MySQL Community Server instalado por separado y comprueba su puerto. Para el servidor PHP incluido no necesitas iniciar Apache.
@@ -143,10 +144,28 @@ SOURCE database/p4-permisos.sql;
 
 SHOW GRANTS FOR 'preverix_php_demo'@'127.0.0.1';
 SHOW GRANTS FOR 'preverix_php_real'@'127.0.0.1';
-EXIT;
 ```
 
 Cada cuenta lee solo su base y escribe únicamente en las tablas/columnas autorizadas. P4 agrega inserción en sus seis tablas y actualización del puntero de `afirmacion`; no concede modificación ni eliminación del historial. Si eliges otros usuarios o hosts, adapta también [p4-permisos.sql](database/p4-permisos.sql) antes de ejecutarlo.
+
+### 3b. Migrar D4 y conceder permisos de P5 y MCP
+
+En la misma sesión administradora (sin cerrar `mysql`), aplica la migración D4 en ambas bases, las vistas MCP en `preverix_demo` y los permisos D4 para PHP y la cuenta MCP de solo lectura:
+
+```sql
+USE preverix_demo;
+SOURCE database/migrations/dia4_001.sql;
+SOURCE database/migrations/dia4_002_mcp.sql;
+
+USE preverix_real;
+SOURCE database/migrations/dia4_001.sql;
+
+SOURCE database/dia4-permisos.sql;
+EXIT;
+```
+
+> [!IMPORTANT]
+> [dia4-permisos.sql](database/dia4-permisos.sql) ejecuta `CREATE USER IF NOT EXISTS 'preverix_mcp_demo'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;` y muestra la contraseña generada **una sola vez**. Cópiala en ese momento para guardarla en `.env` (paso 4). Si prefieres definirla manualmente o ya tienes una base D3 migrada, puedes usar [dia4-permisos-pmv.sql](database/dia4-permisos-pmv.sql) para PHP y crear `preverix_mcp_demo` con `SELECT` únicamente sobre `v_preverix_mcp_cargos`, `v_preverix_mcp_unidades` y `v_preverix_mcp_afirmaciones`. No importes `schema.sql` ni `seed.sql` otra vez sobre una base con datos.
 
 ### 4. Configurar la base y el operador en `.env`
 
@@ -156,7 +175,7 @@ De vuelta en PowerShell, genera el hash de la contraseña que usarás para entra
 php -r 'echo password_hash(rtrim(fgets(STDIN), PHP_EOL), PASSWORD_DEFAULT), PHP_EOL;'
 ```
 
-Crea un archivo llamado exactamente `.env` en la raíz, junto a `README.md`, guardado como UTF-8 sin BOM. Copia la plantilla completa y reemplaza las contraseñas por las creadas en el paso 3 y el hash por la salida del comando anterior. `admin` es el usuario de la interfaz; su contraseña es la que acabas de convertir en hash, independiente de las cuentas MySQL.
+Crea un archivo llamado exactamente `.env` en la raíz, junto a `README.md`, guardado como UTF-8 sin BOM (puedes partir de [.env.example](.env.example)). Copia la plantilla completa y reemplaza las contraseñas por las creadas en el paso 3, el hash por la salida del comando anterior y, si usarás P5 y MCP, las claves de IA y la contraseña MCP del paso 3b. `admin` es el usuario de la interfaz; su contraseña es la que acabas de convertir en hash, independiente de las cuentas MySQL.
 
 ```dotenv
 PREVERIX_DB_DEMO_HOST=127.0.0.1
@@ -169,9 +188,32 @@ PREVERIX_DB_REAL_USER=preverix_php_real
 PREVERIX_DB_REAL_PASSWORD=CAMBIAR_POR_SECRETO_REAL
 PREVERIX_OPERATOR_USER=admin
 PREVERIX_OPERATOR_PASSWORD_HASH=PEGAR_AQUI_EL_HASH_COMPLETO
+
+# Proveedores IA para P5 (Groq principal; Gemini respaldo o directo si Groq está vacío)
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b
+
+# Cuenta MCP de solo lectura sobre vistas DEMO
+PREVERIX_MCP_DEMO_HOST=127.0.0.1
+PREVERIX_MCP_DEMO_PORT=3306
+PREVERIX_MCP_DEMO_USER=preverix_mcp_demo
+PREVERIX_MCP_DEMO_PASSWORD=
 ```
 
 Usa una clave por línea y sin comentarios al final del valor. Conserva el hash completo, incluidos sus signos `$`; no guardes la contraseña del operador en texto plano. `.env` y `.local/` están excluidos de Git. La aplicación lee directamente este archivo; no necesitas copiar ni renombrar [config.example.php](app/config.example.php). Las bases están fijadas allí: `demo` selecciona `preverix_demo` y `real` selecciona `preverix_real`.
+
+### 4b. Instalar el entorno Python del servidor MCP (opcional para P1–P5, obligatorio para MCP)
+
+Desde la raíz del repositorio en PowerShell:
+
+```powershell
+python -m venv mcp/.venv
+mcp/.venv/Scripts/python.exe -m pip install -r mcp/requirements.txt
+```
+
+Para conectarlo en Antigravity, verifica que [.mcp.json](.mcp.json) apunte al ejecutable `mcp/.venv/Scripts/python.exe` y a `mcp/servidor.py` de tu carpeta local. Para VS Code, configura `.vscode/mcp.json` siguiendo [mcp/README.md](mcp/README.md). Si ya tienes el perfil administrativo local configurado y solo necesitas regenerar vistas y cuenta MCP en DEMO, puedes ejecutar `php scripts/d4-activar-mcp.php` en lugar de crear el usuario manualmente.
 
 ### 5. Comprobar la instalación antes de usarla
 
@@ -181,9 +223,13 @@ php app/check-db.php real
 php tests/evaluacion.php
 php tests/directorio.php
 php tests/detalle.php
+php tests/verificador.php
+php tests/llm.php
+php tests/pmv-d4.php
+mcp/.venv/Scripts/python.exe tests/mcp_smoke.py
 ```
 
-Ejecuta cada comando por separado y verifica su código de salida con `$LASTEXITCODE`: debe ser `0`. Los diagnósticos de base deben terminar con `Comprobación de solo lectura completada.` y las pruebas, con su mensaje de comprobaciones correctas.
+Ejecuta cada comando por separado y verifica su código de salida con `$LASTEXITCODE`: debe ser `0`. Los diagnósticos de base deben terminar con `Comprobación de solo lectura completada.` y las pruebas, con su mensaje de comprobaciones correctas. Las pruebas de D4/P5 (`verificador.php`, `llm.php` y `pmv-d4.php`) y `mcp_smoke.py` son offline o revierten sus filas al terminar, sin consumir cuota de IA ni alterar la semilla.
 
 El diagnóstico verifica MySQL, la base seleccionada, UTC, claves foráneas, consultas preparadas y que cada cuenta tenga denegado el acceso a la otra base. En DEMO debe encontrar el expediente activo de **Minera Las Bambas, Perú**; en real debe confirmar **20 tablas sin filas**. El directorio inicial contiene **10 cargos y 8 personas**.
 
@@ -261,3 +307,20 @@ Completa sujeto, atributo, naturaleza, valor, fragmento, autor, motivo y fuente 
 El alta manual queda aprobada. Una corrección conserva sujeto, atributo y naturaleza, exige versión esperada y crea una sucesora propuesta. Tras guardar, P3 muestra la versión activa, su estado de revisión y el historial íntegro. Ante un conflicto, conserva tus valores: consulta P3 y abre una nueva corrección. Ante un fallo de conexión o un reenvío, conserva el mismo identificador de operación para recuperar un guardado confirmado sin duplicarlo.
 
 Verificación sin escrituras: `php tests/evaluacion.php`, `php tests/directorio.php` y `php tests/detalle.php`, con las condiciones del paso 5. Las pruebas [p4-prepare.php](tests/p4-prepare.php), [afirmacion.php](tests/afirmacion.php) y [p4-http.php](tests/p4-http.php) realizan preparación o escrituras y quedan fuera del arranque normal. Requieren una instancia MySQL desechable separada y configuración explícita `PREVERIX_P4_TEST_*`; HTTP requiere además `PREVERIX_P4_HTTP_PORT` y la copia `.local/p4-app`. Revisa sus controles antes de ejecutarlas: la preparación rechaza los puertos de ambas bases configuradas y exige que las dos bases de prueba estén ausentes.
+
+## P5 · Extraer afirmaciones
+
+Con la sesión de operador iniciada, abre «Extraer afirmaciones» en la navegación o visita [Extraer afirmaciones DEMO](http://127.0.0.1:8000/extraer.php?entorno=demo). P5 permite registrar o seleccionar una fuente, cargar los textos de prueba A/B/C ([tests/fuentes/](tests/fuentes)), elegir una versión del prompt del equipo y ejecutar la extracción estructurada mediante IA antes de incorporar afirmaciones al directorio.
+
+- **Biblioteca versionada de prompts ([prompts/README.md](prompts/README.md)):** guarda nuevas versiones (`extractor_v1.md`, `extractor_v2.md`, `extractor_v3.md`, etc.) sin sobrescribir las anteriores. `extractor_v3.md` es la versión vigente (5 098 caracteres, dejando hasta 2 902 caracteres para el texto fuente bajo el tope conjunto de 8 000 caracteres).
+- **Vista previa y proveedores IA:** «Vista previa de JSON» valida el formato esperado sin consumir cuota ni guardar propuestas. Al extraer, Groq (`GROQ_API_KEY`, `GROQ_MODEL`) actúa como proveedor principal y Gemini (`GEMINI_API_KEY`, `GEMINI_MODEL`) como respaldo ante agotamiento confirmado de cuota o HTTP 503 de Groq (o directamente si Groq no está configurado). El presupuesto compartido es de 20 envíos físicos por expediente, con hasta 2 envíos por operación.
+- **Verificación y aprobación humana:** el verificador PHP ([app/verificador.php](app/verificador.php)) filtra salidas contra [app/extractor-schema.json](app/extractor-schema.json) y registra los descartes con su regla (`VR-*`). Las propuestas válidas quedan pendientes: «Aceptar e incorporar» crea fuente vinculada, versión, evaluación E/V y revisión de forma atómica; el rechazo conserva la propuesta descartada sin incorporarla. La ausencia de fecha mantiene `V2` y las inferencias se conservan como sugerencias (`E5`) que requieren razonamiento y versiones base del mismo expediente.
+
+## Servidor MCP PREVERIX
+
+El servidor MCP ([mcp/servidor.py](mcp/servidor.py)) expone acceso Python `stdio` de solo lectura sobre `preverix_demo`, utilizando una cuenta MySQL dedicada (`preverix_mcp_demo`) con `SELECT` únicamente sobre tres vistas (`v_preverix_mcp_cargos`, `v_preverix_mcp_unidades` y `v_preverix_mcp_afirmaciones`) y transacciones de lectura.
+
+- **`buscar_cargos(familia, nivel, solo_sin_titular)`:** devuelve hasta 100 cargos DEMO filtrables por `familia` (`compras_bienes`, `materiales_almacenes`, `usuario_tecnico`, `contratos`), `nivel` (`gerencia`, `jefatura`, `profesional`) o `solo_sin_titular`.
+- **`ver_afirmaciones(codigo)`:** devuelve hasta 100 afirmaciones activas aprobadas para un código `DEMO-` de cargo o persona, incluyendo `estado_e`, `vigencia_v`, fuente, fechas y `evaluacion_causa`.
+
+El detalle de configuración y las pruebas académicas E1–E5 se encuentran en [mcp/README.md](mcp/README.md) y [docs/pruebas-dia4.md](docs/pruebas-dia4.md).

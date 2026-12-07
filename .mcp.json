@@ -1,0 +1,14 @@
+{
+	"mcpServers": {
+		"preverix": {
+			"type": "stdio",
+			"command": "C:\\Users\\rolu1\\OneDrive\\Escritorio\\preverix-RochaLunaJunior/mcp/.venv/Scripts/python.exe",
+			"args": [
+				"C:\\Users\\rolu1\\OneDrive\\Escritorio\\preverix-RochaLunaJunior/mcp/servidor.py"
+			],
+			"tools": [
+				"*"
+			]
+		}
+	}
+}
