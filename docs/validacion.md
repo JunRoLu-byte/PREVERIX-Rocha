@@ -1,6 +1,6 @@
 # Validación de PREVERIX PMV
 
-Fecha de preparación inicial: 05/12/2026. **Resultado de la revisión: verificado documentalmente.** Las secciones A y B trazan 15 requisitos, 107 criterios y ocho invariantes a la especificación y al plan. C.4 recoge las comprobaciones realizadas sobre el repositorio y sus límites. La implementación, las pruebas del PMV y los bloqueos técnicos siguen pendientes.
+Fecha de preparación inicial: 05/12/2026. **Resultado de la revisión: verificado documentalmente.** Las secciones A y B trazan 15 requisitos, 107 criterios y ocho invariantes a la especificación y al plan. La decisión actual es usar MySQL Server, y toda fila simulada debe llevar `codigo_demo` con prefijo `DEMO-`; véase la actualización E. La conexión MySQL efectiva, implementación y pruebas del PMV siguen pendientes.
 
 ## A. Del D0 a la especificación
 
@@ -14,7 +14,7 @@ Se cotejaron R-01 a R-08 del D0 §E y R-09 a R-15 del D0 §J con los criterios, 
 | R-04 | Corroboración independiente, revisada y sin duplicar el mismo original. | R-04-CA01 a R-04-CA06 | §3.2 (`afirmacion_fuente`); §4.1 (precedencia E) | T-023, T-025, T-030 | Verificado |
 | R-05 | E5 visible y pertinencia independiente de la confianza. | R-05-CA01 a R-05-CA05 | §§4.1, 5.3, 8.6 (inferencias, pertinencia y confianza) | T-060, T-061, T-062 | Verificado con observación. R-05-CA02 conserva la discrepancia de nombre y forma de confianza en C6. |
 | R-06 | Fechas diferenciadas y tres estados de vigencia. | R-06-CA01 a R-06-CA07 | §3.2 (`fuente`, `afirmacion_version` y `evaluacion`); §§4.2–4.2.3 | T-021, T-023, T-030, T-033, T-064 | Verificado con observación. Falta conciliar R-06-CA02 y R-06-CA03 y el resumen de §10.1 para casos con fecha efectiva. |
-| R-07 | Aislamiento DEMO/real, fuentes oficiales, datos permitidos y minimización. | R-07-CA01 a R-07-CA06 | §§2.2, 3.2 (`persona.identificador`), 8.7 y 9.4 | T-010, T-022, T-035, T-064 | Verificado |
+| R-07 | Aislamiento DEMO/real, fuentes oficiales, datos permitidos y minimización. | R-07-CA01 a R-07-CA06 | §§2.2 y 3.2 (`codigo_demo` obligatorio en toda tabla persistente), 8.7 y 9.4 | T-010, T-019, T-022, T-035, T-064 | Verificado documentalmente; comprobación de producto pendiente |
 | R-08 | Texto como dato, validación del extractor y continuidad del registro manual. | R-08-CA01 a R-08-CA06 | §§5.1, 6.3, 8.4 y 9.3–9.5 | T-041, T-042, T-044, T-055; T-072 verifica continuidad | Verificado |
 | R-09 | Directorio filtrado por intersección y entorno, con E/V visibles. | R-09-CA01 a R-09-CA08 | §8.3 (directorio y mapa) | T-033, T-034, T-035 | Verificado |
 | R-10 | Ficha del expediente y decisiones consultables en su entorno. | R-10-CA01 a R-10-CA06 | §§3.2 (`expediente` y `expediente_version`), 8.1 y 9.5 | T-013, T-020 | Verificado |
@@ -37,7 +37,7 @@ Se cotejaron los ocho invariantes del D0 §I y del steering con sus criterios en
 | INV-5 | R-05, R-06, R-09 | R-05-CA01, R-06-CA03, R-06-CA06, R-09-CA03 | §§3.2 (`evaluacion.estado_e` y `vigencia_v`), 4.5 y 8.3/8.6/8.7 (E5, estados visibles). | T-071, INV-5; casos R-05-CA01 y R-06-CA06. | Verificado |
 | INV-6 | R-11 | R-11-CA01, R-11-CA03, R-11-CA04, R-11-CA05 | §3.2 (`afirmacion_version`, `expediente_version` y `accion_historial`); §§3.3.2–3.3.6; ADR-002. | T-071, INV-6; reutiliza la comprobación 3 de T-070. | Verificado |
 | INV-7 | R-08, R-14 | R-08-CA01, R-08-CA06, R-14-CA05 | §§5.1, 5.3 y 9.3 (instrucciones como datos y validación PHP). | T-071 para casos locales; T-070, comprobación 7, para integración C6. | Verificado |
-| INV-8 | R-07 | R-07-CA01, R-07-CA02 | §3.2 (`persona.identificador` y ausencia de campos de contacto personal); §§4.5 y 9.4. | T-071, INV-8; reutiliza los casos R-07-CA01/CA02. | Verificado |
+| INV-8 | R-07 | R-07-CA01, R-07-CA02 | §3.2 (`codigo_demo` obligatorio en toda tabla persistente y ausencia de campos de contacto personal); §§4.5 y 9.4. | T-071, INV-8; reutiliza los casos R-07-CA01/CA02. | Verificado documentalmente; comprobación de producto pendiente |
 
 ## C. Cinco correcciones a Kiro
 
@@ -321,7 +321,7 @@ Solo se modifica validacion.md. Se conservan los registros anteriores y se agreg
 | Enlaces del README | Resolución de los enlaces internos y comprobación de los encabezados enlazados. Se cotejaron las cifras del plan con la spec. | **Verificado.** 19 enlaces, cifras concordantes con el plan. [README](../README.md). |
 | Exclusiones de Git | `git check-ignore` sobre rutas ilustrativas de entorno, XAMPP, n8n, respaldos locales, Python y registros. Se comprobaron rutas publicables de documentación, spec, migraciones y workflows, y los archivos ya rastreados. | **Verificado.** Las rutas locales de ejemplo coincidieron con las reglas. Las rutas publicables probadas y los archivos rastreados quedaron fuera de las exclusiones. [.gitignore](../.gitignore). |
 
-El resultado verificado corresponde a archivos, referencias y reglas de Git. La decisión MySQL/MariaDB, la comprobación de versiones, el transporte n8n–MCP, la compatibilidad de los modelos y los casos con precisiones de diseño pendientes conservan el estado registrado en el plan. Los criterios y los invariantes requieren sus pruebas de producto para cerrar la aceptación. [Bloqueos del plan](../.kiro/specs/preverix-pmv/tasks.md#bloqueos-del-plan) · [Cierre documental](../.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
+El resultado verificado corresponde a archivos, referencias y reglas de Git. La decisión MySQL está cerrada; la conexión y versión efectiva aún deben verificarse. El transporte n8n–MCP, la compatibilidad de los modelos y los casos con precisiones de diseño pendientes conservan el estado registrado en el plan. Los criterios y los invariantes requieren sus pruebas de producto para cerrar la aceptación. [Bloqueos del plan](../.kiro/specs/preverix-pmv/tasks.md#bloqueos-del-plan) · [Cierre documental](../.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
 
 ## D. Registro de uso de IA
 
@@ -331,7 +331,6 @@ El resultado verificado corresponde a archivos, referencias y reglas de Git. La 
 | Kiro | Generación de la base de `requirements.md`, `design.md` y `tasks.md`. | Se conserva el registro de prompts, motivos y resultados documentales en C, C.2 y C.3. |
 | Codex | Correcciones documentales del plan y diseño C4, actualización de README y `.gitignore` y comprobación de la trazabilidad del repositorio. | Los resultados verificados y sus límites se registran en C.4. |
 | Gemini / Groq | Proveedores del futuro producto, no herramientas usadas para simular hechos. | No ejecutados en esta preparación. |
-
 
 ### Prompt inicial comunicado por el usuario para generar requirements.md
 
@@ -353,4 +352,14 @@ tareas ni código todavía.
 
 **Verificado documentalmente.** La spec está presente y las tablas A/B reflejan la trazabilidad comprobada. El grafo y las oleadas coinciden con las dependencias de las 57 tareas. Los 19 enlaces del README y las exclusiones de Git probadas figuran en C.4.
 
-Quedan pendientes las precisiones documentales y las decisiones técnicas registradas en el plan. La implementación y la evidencia de aceptación del producto corresponden a una etapa posterior. [Cierre de la revisión documental](../.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
+Quedan pendientes la provisión/verificación de MySQL, las precisiones de diseño y las demás verificaciones técnicas registradas en el plan. La implementación y la evidencia de aceptación del producto corresponden a una etapa posterior. [Cierre de la revisión documental](../.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
+
+## E. Decisiones y aclaraciones confirmadas
+
+Actualización documental del 05/12/2026. Esta sección prevalece sobre referencias históricas anteriores en C que describen el motor como una decisión pendiente.
+
+| Tema | Decisión vigente | Evidencia y trabajo restante |
+| --- | --- | --- |
+| Motor | Se usará MySQL Server. MariaDB 10.4.32, detectado en el XAMPP local, no es sustituto admitido. | `tech.md`, `design.md` §1.2 y T-005 fijan la decisión. Provisionar MySQL Server, comprobar `SELECT VERSION(), @@version_comment;` en la conexión real y registrar la versión antes de crear bases o migrar. |
+| Datos simulados | Toda fila simulada de cualquier entidad y tabla persistente debe incluir `codigo_demo` no nulo, único en su tabla y cuyo valor empiece por `DEMO-`. `es_demo` no basta; las filas reales llevan `codigo_demo=NULL`. | D0, `reglas-preverix.md`, `requirements.md` R-07-CA01, `design.md` §3.2 e INV-8, y T-019/T-071 contienen la regla y su verificación. La implementación y prueba del esquema aún no se han ejecutado. |
+| PDF D0 | `D0.md` es la fuente documental actualizada; el PDF compacto aún no incorpora estas dos decisiones. | Reexportar `docs/D0.pdf` desde su fuente editable y verificar su paginación antes de entregar el PDF. No se encontró una herramienta local de conversión PDF durante esta revisión. |

@@ -42,7 +42,7 @@ Tablas: minúsculas, singular y snake_case, sin tildes. Campos: snake_case; clav
 | --- | --- | --- |
 | Organización | organizacion | razon_social, nombre_comercial, alias_es y alias_en separados, dominio_oficial. |
 | Cargo | cargo | titulo_original, idioma, traduccion separados; sin titular obligatorio. |
-| Persona | persona | Sin cargo textual ni contactos; simulada implica ID DEMO-. |
+| Persona | persona | Sin cargo textual ni contactos; simulada implica `codigo_demo` obligatorio con prefijo `DEMO-`. |
 | Vínculo | vinculo | persona/organizacion distintos; cargo_id e inicio/fin opcionales. |
 | Fuente | fuente | fecha_consulta obligatoria; fecha_dato opcional; autor/sección desconocidos explícitos. |
 | Afirmación | afirmacion | Sujeto, atributo, valor, fuente obligatoria, E/V, versión e histórico. |
@@ -54,7 +54,7 @@ Tablas de apoyo propuestas: sede, afirmacion_fuente, expediente_version, afirmac
 
 Estado de revisión, naturaleza, estado de versión, evidencia E, vigencia V y estado de celda son campos distintos. `fecha_dato` de la fuente identifica publicación/actualización; `fecha_efectiva_atributo` pertenece a la afirmación/version y no se rellena copiando publicación o consulta.
 
-DEMO y real usarán bases separadas (nombres propuestos `preverix_demo` y `preverix_real`). Los identificadores de personas simuladas empiezan por `DEMO-`. Los nombres de las bases no constituyen prueba de aislamiento: definir y verificar la selección de conexión por entorno.
+DEMO y real usarán bases separadas (nombres propuestos `preverix_demo` y `preverix_real`) sobre MySQL. Toda fila simulada de cualquier tabla persistente llevará `codigo_demo` obligatorio, único en su tabla y con prefijo `DEMO-`; su clave primaria interna y `es_demo` no sustituyen ese código. En la base real `codigo_demo` será NULL. Los nombres de las bases no constituyen prueba de aislamiento: definir y verificar la selección de conexión por entorno.
 
 ## Historial y referencias
 

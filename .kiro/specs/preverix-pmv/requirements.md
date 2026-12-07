@@ -26,7 +26,7 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 - **Confianza**: Objeto con `estado_evidencia`, `vigencia`, `conflicto` y `justificacion`, vinculado a las afirmaciones de respaldo de cada paso del plan; no es un puntaje combinado.
 - **Presupuesto local**: Máximo 20 intentos físicos de IA por expediente, sumando Gemini y Groq; cada envío, reintento o timeout consume cupo.
 - **Propuesta**: Afirmación sugerida por el extractor C4 pendiente de revisión humana; nunca se aprueba automáticamente.
-- **DEMO**: Identificador de datos de prueba (persona con ID `DEMO-`, fuente de prueba identificada DEMO); nunca aparece en reporte real.
+- **DEMO**: Entorno y datos de prueba. Todo registro simulado tiene un `codigo_demo` propio que empieza por `DEMO-`, sin depender de `es_demo`; nunca aparece en un reporte real.
 - **R00**: Identificar un cargo o canal pertinente con evidencia vigente y sin conflicto. **R01**: Recibir una solicitud de cotización real por vía oficial; resultado externo que el software no promete.
 
 ## Requirements
@@ -116,7 +116,7 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 
 #### Acceptance Criteria
 
-1. **R-07-CA01** — WHEN se registre una persona simulada, THE PREVERIX SHALL exigir un identificador que empiece por `DEMO-` y un nombre evidentemente ficticio; sin el prefijo, rechazarla con causa.
+1. **R-07-CA01** — WHEN se registre cualquier fila simulada en cualquier entidad, THE PREVERIX SHALL exigir `codigo_demo` no nulo, único en su tabla y con prefijo `DEMO-`, independientemente de `es_demo`; si falta el código, el prefijo o la unicidad, rechazarla con causa. Para una persona simulada también SHALL exigir un nombre evidentemente ficticio.
 2. **R-07-CA02** — THE PREVERIX SHALL no ofrecer campos de correo ni teléfono personal en ninguna entidad, y SHALL rechazar cualquier intento de persistirlos.
 3. **R-07-CA03** — WHEN se registre un dato real restringido (organización, sede, canal, cargo, persona real, vínculo) sin fuente oficial pública del cliente, THE PREVERIX SHALL rechazar su publicación en el reporte real, conservándolo solo con las restricciones aplicables.
 4. **R-07-CA04** — WHEN se genere un reporte del entorno real, THE PREVERIX SHALL excluir todo dato DEMO; los datos DEMO permanecen en `preverix_demo`.
@@ -278,7 +278,7 @@ Los quince requisitos R-01 a R-15 son obligatorios para el PMV. R-01/R-02/R-03/R
 
 ### Preguntas pendientes (no bloquean el diseño general; se resuelven en design.md/tech.md antes de cerrar cada área afectada)
 - Modelos Gemini/Groq exactos y verificación del contrato JSON de cada uno (destino: tech.md).
-- Motor real de XAMPP (MySQL vs MariaDB) y versiones instaladas (destino: tech.md).
+- Verificar que la conexión efectiva usa MySQL Server (no el MariaDB incluido con XAMPP) y registrar versiones instaladas en tech.md.
 - Transporte MCP, autenticación de integraciones, arranque local y puertos (destino: design.md).
 - Ruta del extractor directo independiente de n8n, si se define (destino: design.md; no se promete sin definirla).
 - Equipo, integrantes y responsabilidades (destino: README; no bloquea el comportamiento).

@@ -18,7 +18,7 @@ Antes de diseñar se revisaron los conflictos que afectan al diseño. Ninguno ex
 
 **Resolución adoptada en el diseño, sin cambio de requisito:** el cálculo del estado de investigación es un algoritmo de dos fases (§4.4). La fase 1 examina el **conjunto completo de registros y búsquedas de la celda** en busca de contradicción o ambigüedad (E6 de conflicto) y, si existe alguna abierta, la celda queda «En conflicto» con independencia de que otros registros cumplan las condiciones de «Con evidencia útil». La fase 2 solo se ejecuta si la fase 1 no declaró conflicto. Esto materializa la precedencia «en conflicto» > «con evidencia útil» > «sin evidencia suficiente» > «sin investigar» de R-03-CA01 y hace imposible el desplazamiento señalado. La base normativa es el criterio existente; no se modifica requirements.md.
 
-### 1.2 Motor de base de datos: MariaDB detectado
+### 1.2 Motor de base de datos: MySQL definido
 
 Verificación del entorno local (05/12/2026, método: `C:\xampp\mysql\bin\mysqld.exe --version`):
 
@@ -26,11 +26,9 @@ Verificación del entorno local (05/12/2026, método: `C:\xampp\mysql\bin\mysqld
 Ver 10.4.32-MariaDB for Win64 on AMD64 (mariadb.org binary distribution)
 ```
 
-El stack exigido es **MySQL**. El XAMPP instalado incorpora **MariaDB 10.4.32**, que es un motor distinto con diferencias reales de comportamiento (SQL mode por defecto, funciones/extensiones propias, calendarios de versiones y soporte). Este diseño **no asume equivalencia ni sustituye el motor silenciosamente**:
+**Motor aprobado para el D3.** MySQL Community Server 8.4.13 con tablas InnoDB. El ejecutable del servicio Windows `MySQL84` se identificó como MySQL Community Server 8.4.13 y el saludo inicial de `127.0.0.1:3306` anunció 8.4.13. El resultado anterior corresponde al MariaDB integrado en XAMPP, que queda fuera del motor aprobado.
 
-- Todo el modelo de datos de la sección 3 se especifica en términos lógicos válidos para MySQL.
-- Se declara como **incompatibilidad por resolver**: el equipo debe decidir entre (a) instalar MySQL Server real junto a XAMPP, (b) aceptar MariaDB documentando la diferencia y sus riesgos, o (c) otra alternativa dentro del stack. Mientras no se decida, ninguna tarea de implementación puede dar por satisfecho el requisito de motor.
-- El dato verificado y el método quedan a disposición de `tech.md` para su registro (no se modifica en esta etapa).
+T-005 se verificó el 06/12/2026 con PHP 8.2.12 y una instancia temporal de MySQL Community Server 8.4.13: PDO identificó la distribución, seleccionó cada base prevista y mantuvo activas las claves foráneas. La configuración de credenciales persistentes queda local en `.env`; las pruebas de aplicación de restricciones corresponden a T-019.
 
 ### 1.3 Ruta del extractor directo
 
@@ -79,7 +77,7 @@ Person(operador, "Operador autorizado único", "PHP protege el acceso")
 
 Container_Boundary(nucleo, "Núcleo local (XAMPP)") {
   Container(web, "Aplicación web PHP", "PHP + HTML/CSS/JS sin frameworks", "Autoridad de negocio: reglas, validación, presupuesto, historial, revisión, reporte. ÚNICA vía de escritura.")
-  Container(db, "MySQL (motor exigido; pendiente MariaDB 10.4.32 detectado)", "Base de datos", "Persistencia. Bases separadas preverix_demo / preverix_real por entorno.")
+  Container(db, "MySQL Server", "Base de datos", "Motor obligatorio. Bases separadas preverix_demo / preverix_real por entorno.")
   Container(mcp, "Servidor MCP Python", "Python, SDK MCP, de SOLO LECTURA", "Herramientas acotadas de consulta del expediente. No escribe, no acepta SQL libre.")
   Container(ia, "Adaptador IA en PHP", "Módulo del núcleo", "HTTPS directo a Gemini/Groq para C4 y apoyo C5; reserva atómica de presupuesto e idempotencia.")
 }
@@ -133,7 +131,7 @@ Rel(n8n, web, "Devuelve JSON del estratega para validación y persistencia en PH
 
 ## 3. Modelo de datos
 
-Convenciones de `structure.md`: tablas en minúscula, singular, snake_case; campos snake_case; claves `id` y `<entidad>_id`; fechas ISO `YYYY-MM-DD`; marcas de tiempo en UTC con visualización local documentada; un desconocido se representa con NULL (o ausencia contractual) más su causa, nunca con un dato inventado. Bases físicas separadas: `preverix_demo` y `preverix_real`; toda FK pertenece al mismo expediente y entorno.
+Convenciones de `structure.md`: tablas en minúscula, singular, snake_case; campos snake_case; claves `id` y `<entidad>_id`; fechas ISO `YYYY-MM-DD`; marcas de tiempo en UTC con visualización local documentada; un desconocido se representa con NULL (o ausencia contractual) más su causa, nunca con un dato inventado. Bases físicas separadas: `preverix_demo` y `preverix_real`, ambas en MySQL; toda FK pertenece al mismo expediente y entorno.
 
 ### 3.1 Diagrama entidad-relación
 
@@ -195,6 +193,8 @@ Nota sobre el sujeto de una afirmación: `afirmacion` no usa una referencia poli
 
 ### 3.2 Entidades obligatorias (nueve) y de apoyo
 
+**Código obligatorio para cada registro simulado (R-07, INV-8).** Las tablas persistentes tienen `codigo_demo`. El código es obligatorio en una fila simulada, único en su tabla y comienza exactamente por `DEMO-`. Una fila real o de configuración que no represente una simulación guarda NULL, incluso en `preverix_demo`. `preverix_real` admite únicamente códigos nulos. `entorno` identifica la base de trabajo, y `es_demo`, donde ya existe, refleja la naturaleza de la fila. Las respuestas que serialicen una fila incluyen su código. PHP asigna los códigos; MySQL comprueba la regla por tabla según §3.4.
+
 #### organizacion
 | Campo | Tipo | Nulidad | Restricciones |
 | --- | --- | --- | --- |
@@ -215,7 +215,7 @@ Identidad real respaldada por fuente oficial pública (regla de datos). La matri
 | id, organizacion_id (FK) | PK/FK | NOT NULL | |
 | nombre, tipo (operativa/corporativa/otro) | varchar/enum | NOT NULL | |
 | pais, region | varchar | NULL | |
-| fuente_id | FK → fuente | NOT NULL | Fuente oficial pública exigida |
+| fuente_id | FK → fuente | NOT NULL | Fuente oficial pública para sede real. En el D3 las sedes son simuladas y citan una fuente simulada. |
 
 #### cargo
 | Campo | Tipo | Nulidad | Restricciones |
@@ -226,7 +226,7 @@ Identidad real respaldada por fuente oficial pública (regla de datos). La matri
 | traduccion | varchar | NULL | Campo separado; traducir no modifica el original (INV-2) |
 | familia | enum (compras_bienes, materiales_almacenes, usuario_tecnico) | NOT NULL | |
 | nivel | enum (gerencia, jefatura, profesional) | NOT NULL | |
-| es_demo | boolean | NOT NULL | Rótulo DEMO cuando aplique |
+| es_demo | boolean | NOT NULL | Indica la naturaleza simulada; debe corresponder a `codigo_demo`. En el D3 todo cargo es simulado. |
 
 Sin titular obligatorio: un cargo existe sin persona (INV-3). La ausencia de titular se muestra como «titular no registrado»; una vacante solo se declara con afirmación E1 respaldada por fuente oficial que exprese esa condición (R-02-CA06).
 
@@ -234,10 +234,10 @@ Sin titular obligatorio: un cargo existe sin persona (INV-3). La ausencia de tit
 | Campo | Tipo | Nulidad | Restricciones |
 | --- | --- | --- | --- |
 | id, expediente_id (FK) | PK/FK | NOT NULL | |
-| identificador | varchar | NOT NULL | Si `es_demo=TRUE`, empieza por `DEMO-` (INV-8, R-07-CA01); validado por PHP |
-| nombre | varchar | NOT NULL | Evidentemente ficticio si es DEMO |
-| es_demo | boolean | NOT NULL | |
-| tipo_publicacion | enum (publicada_por_organizacion, no_publicada_demo) | NOT NULL | Persona real solo si la organización la publica oficialmente |
+| identificador | varchar | NOT NULL | Identificador propio de Persona; no sustituye `codigo_demo` |
+| nombre | varchar | NOT NULL | En el D3, nombre evidentemente ficticio |
+| es_demo | boolean | NOT NULL | En el D3 es verdadero y requiere `codigo_demo` |
+| tipo_publicacion | enum (publicada_por_organizacion, no_publicada_demo) | NOT NULL | El D3 admite solo `no_publicada_demo` |
 
 **No existen** campos de correo, teléfono, red social ni contacto personal (INV-8, R-07-CA02). **No existe** campo textual «cargo» (R-02-CA02): la relación persona–cargo vive solo en `vinculo`.
 
@@ -248,7 +248,7 @@ Sin titular obligatorio: un cargo existe sin persona (INV-3). La ausencia de tit
 | cargo_id | FK → cargo | **NULL** | INV-3: opcional; puede haber vínculo sin cargo |
 | fecha_inicio | date | NULL | |
 | fecha_fin | date | NULL | La ausencia de fecha de fin NO implica continuidad (R-02-CA04) |
-| es_demo | boolean | NOT NULL | |
+| es_demo | boolean | NOT NULL | En el D3 es verdadero porque toda persona vinculada es ficticia; requiere `codigo_demo` |
 
 #### fuente
 | Campo | Tipo | Nulidad | Restricciones |
@@ -261,7 +261,7 @@ Sin titular obligatorio: un cargo existe sin persona (INV-3). La ausencia de tit
 | fecha_consulta | date | NOT NULL | INV-4; ≤ `fecha_evaluacion` (R-06-CA05) |
 | fecha_dato | date | NULL | Publicación/actualización; INV-4 |
 | fecha_tipo | enum (publicacion, actualizacion) | NULL | Califica `fecha_dato` |
-| es_demo | boolean | NOT NULL | Fuentes de prueba identificadas DEMO |
+| es_demo | boolean | NOT NULL | Indica fuente simulada y requiere `codigo_demo`. Una fuente oficial real lleva falso y código NULL incluso en la demostración. |
 
 Inmutabilidad (§3.3.5): tras su registro, `fuente` no se edita ni se elimina si está referenciada; los datos que la citaron conservan la referencia original.
 
@@ -283,7 +283,7 @@ Inmutabilidad (§3.3.5): tras su registro, `fuente` no se edita ni se elimina si
 | naturaleza | enum (afirmacion, hipotesis, recomendacion) | NOT NULL | |
 | **version_activa_id** | FK → afirmacion_version | NULL | Puntero único; solo versiones de esta identidad (§3.3.2) |
 
-**Regla «exactamente un sujeto» (§3.3.1):** de las seis FK de sujeto, exactamente una es NOT NULL por fila. PHP la valida en todo guardado; la base la respalda con una restricción CHECK equivalente si el motor la soporta (MySQL 8 la soporta; en MariaDB 10.4 no se aplica al nivel requerido, lo que refuerza la decisión de motor de 1.2). Ninguna FK «dangling» es posible: todas son claves foráneas reales.
+**Regla «exactamente un sujeto» (§3.3.1):** de las seis FK de sujeto, exactamente una es NOT NULL por fila. PHP la valida en todo guardado; MySQL 8.0.16 o posterior respalda la regla con una restricción CHECK. Ninguna FK «dangling» es posible: todas son claves foráneas reales.
 
 **afirmacion_version:**
 
@@ -339,6 +339,8 @@ afirmacion_version_id (FK), fuente_id (FK), rol (enum: principal, adicional, tes
 
 INV-5: toda afirmación versionada lleva exactamente un E y un V por evaluación. Varias evaluaciones de la misma versión se ordenan por `fecha_evaluacion` (la aplicable es la de mayor fecha); nunca se sobrescriben. El plan y el reporte citan `evaluacion.id` concreto, no «el E/V actual» (§3.3.3).
 
+**Representación del corte manual P4 (06/12/2026; enmienda D.7 de la bitácora).** Sin modificar el esquema aprobado, `evaluacion.conflictos` admite también un objeto JSON identificado con `p4=1`. Su propiedad `conflicto` conserva la contradicción o ambigüedad; las demás propiedades conservan los insumos de la evaluación: clases de los respaldos, confirmaciones documentales de actualidad/cese, insuficiencia, revisión de independencia, razonamiento y UUID de las versiones de base. `huella_operacion` es SHA-256 de la entrada normalizada, entorno y operador; permite rechazar otro contenido que reutilice el UUID de operación (`afirmacion_version.id`). La causa E/V sigue siendo texto legible en `causa`. P3 interpreta este objeto y conserva la compatibilidad con el texto libre de la semilla. Las referencias de base se validan en PHP contra expediente y naturaleza DEMO; no se presupone una FK sobre el JSON. Esta representación no cambia las restricciones SQL ni habilita la etapa IA.
+
 #### revision (dual-FK: propuesta o versión)
 id, propuesta_id (FK, NULL), afirmacion_version_id (FK, NULL) — **exactamente uno NOT NULL** (misma regla §3.3.1), decision (enum: propuesto, aprobado, rechazado), operador (NOT NULL, autorizado), fecha, motivo (NOT NULL, no solo espacios, R-12-CA08). Transiciones permitidas únicamente propuesto→aprobado y propuesto→rechazado (R-12-CA07); la decisión vigente es la última aplicable, sin borrar las anteriores (ADR-002 §2.4). Las afirmaciones de ingreso manual nacen con revisión `aprobado` de operador y motivo «ingreso manual» (el operador único que ingresa es quien revisa, conforme al D0 D).
 
@@ -347,7 +349,7 @@ id, propuesta_id (FK, NULL), afirmacion_version_id (FK, NULL) — **exactamente 
 Transacción única en MySQL, ejecutada solo por PHP:
 
 1. Valida operador autorizado, propuesta en `propuesto`, motivo no vacío, expediente/entorno coincidentes y que la fuente siga existiendo.
-2. Resuelve el sujeto: crea o reutiliza la entidad de destino indicada (p. ej. `cargo`), respetando las reglas del §4 (título original obligatorio, DEMO-, etc.).
+2. Resuelve el sujeto: crea o reutiliza la entidad de destino indicada (p. ej. `cargo`), respetando las reglas del §4 (título original obligatorio, `codigo_demo` en toda fila simulada, etc.).
 3. Crea `afirmacion` (identidad lógica) con la FK de sujeto correspondiente (exactamente una, regla §3.3.1) **o** añade `afirmacion_version` n+1 a la identidad existente si el operador corrige una afirmación ya registrada (con versión esperada, ADR-002 §2.2).
 4. Inserta `afirmacion_version` (v1 o n+1) con `fuente_principal_id` = `propuesta.fuente_id`, fragmento, fechas, autor (operador), motivo (el de la aprobación) y `propuesta_origen_id` = id de la propuesta.
 5. Inserta `afirmacion_fuente` (rol principal) y, si la propuesta trae respaldos adicionales validados, sus filas.
@@ -370,7 +372,7 @@ El vínculo propuesta↔afirmación es 1 a 1 (`afirmacion_version.propuesta_orig
 La asociación es explícita y verificable: la fase 2 del auditor (§4.4) consulta `afirmacion_celda` + versión activa aprobada, en lugar de recalcular pertinencia por jerarquía. El borrado físico no existe; una asociación errónea se cierra con motivo (solo inserción de una corrección de asociación), conservando la anterior.
 
 #### expediente / expediente_version
-**expediente:** id, entorno (enum: demo, real), cliente (varchar; único cliente por expediente/entorno, R-10-CA02), version_activa_id (FK). **expediente_version:** id, expediente_id, numero_version (`UNIQUE`), cliente, oferta, ruta (R00→R01), objetivo, idiomas (por defecto español), decision_1_profundidad, decision_2_desde_cero, decision_3_reporte_html (las tres decisiones de B, NOT NULL), autor, fecha_creacion, motivo, version_anterior_id. Corrección de ficha: mismo mecanismo atómico de ADR-002 §2.2 (conflicto de versión si la esperada no coincide, R-11-CA03; idempotencia por `operacion_id`, R-11-CA08).
+**expediente:** id, entorno (enum: demo, real), cliente (varchar; un expediente y un cliente por entorno en el D3, R-10-CA02), version_activa_id (FK). **expediente_version:** id, expediente_id, numero_version (`UNIQUE` por expediente), cliente, pais (texto obligatorio y no vacío, P1 del D3), oferta, ruta (R00→R01), objetivo, idiomas (por defecto español), decision_1_profundidad, decision_2_desde_cero, decision_3_reporte_html (las tres decisiones de B, NOT NULL), autor, fecha_creacion, motivo, version_anterior_id. La corrección de ficha sigue ADR-002 §2.2 y conserva el país de cada versión. El país de una sede sigue siendo opcional e independiente.
 
 #### celda_matriz
 | Campo | Tipo | Nulidad | Restricciones |
@@ -389,7 +391,7 @@ id, celda_id (FK), consulta (varchar, las consultas manuales iniciales de D0 F u
 id, cargo_id (FK, NULL) o vinculo_id (FK, NULL) — exactamente uno NOT NULL, alcance (varchar), afirmacion_version_id (FK → la afirmación que documenta la autoridad, NOT NULL). La autoridad es un atributo documentado con evidencia; **nunca** se deriva del nivel jerárquico ni de la familia (regla 2; C3 exclusión). No existe regla «gerencia ⇒ autoridad».
 
 #### canal
-id, organizacion_id (FK), tipo (enum: portal, formulario, url_canal_generico), url (varchar), fuente_id (FK NOT NULL, oficial). Sin correos ni teléfonos: el PMV excluye cualquier correo/teléfono en las entradas (regla de datos conservadora).
+id, organizacion_id (FK), tipo (enum: portal, formulario, url_canal_generico), url (varchar), fuente_id (FK NOT NULL). Un canal real requiere fuente oficial. En el D3 los canales son simulados y citan una fuente simulada. El PMV excluye correos y teléfonos de las entradas.
 
 #### plan_sugerido (respuesta del estratega, sin acciones — R-14-CA02)
 
@@ -466,13 +468,13 @@ Se detallan en la sección 7 (presupuesto). `presupuesto_ia`: expediente_id (PK,
 MySQL no puede expresar con una sola FK «la referencia pertenece a una de seis tablas y solo una». En vez de una referencia polimórfica `sujeto_tipo/sujeto_id` (sin integridad real), `afirmacion` lleva **una columna FK por tipo de sujeto** y la regla «exactamente una NOT NULL» se garantiza en dos capas:
 
 - **PHP (autoridad):** el único mecanismo de escritura valida, antes de insertar, que exactamente una FK de sujeto esté definida, que exista y que pertenezca al mismo expediente y entorno.
-- **Base de datos (respaldo):** restricción CHECK equivalente («exactamente una de las seis no NULL») donde el motor la aplique. Nota verificada: MySQL 8 soporta CHECK; **MariaDB 10.4.32 (motor detectado, §1.2) analiza el CHECK pero no lo aplica**, por lo que en ese motor la garantía recae íntegramente en PHP — otra razón para resolver la decisión de motor antes de implementar.
+- **Base de datos (respaldo):** restricción CHECK equivalente («exactamente una de las seis no NULL») en MySQL 8.0.16 o posterior; T-019 comprueba su aplicación efectiva junto con la validación PHP.
 
 El mismo patrón dual-FK aplica a `revision` (propuesta_id o afirmacion_version_id, exactamente uno) y a `autoridad_compra` (cargo_id o vinculo_id, exactamente uno).
 
 #### 3.3.2 Punteros de versión activa y pertenencia de referencias
 
-- `afirmacion.version_activa_id` y `expediente.version_activa_id` se actualizan **solo** dentro de la transacción de corrección (ADR-002 §2.2): PHP bloquea la fila del puntero, verifica que la versión esperada es la activa y que la nueva versión pertenece a la **misma identidad** (`version.afirmacion_id = identidad`), inserta n+1 y mueve el puntero en el mismo commit. Una FK no puede expresar «pertenece a esta identidad»; esa verificación es de PHP, con escenario de comprobación (§10.2, INV-6).
+- `afirmacion.version_activa_id` y `expediente.version_activa_id` se actualizan en la transacción de alta o corrección (ADR-002 §2.2). PHP bloquea la identidad y verifica la versión esperada antes de insertar la sucesora. En el D3, las FKs compuestas de esos punteros y de `version_anterior_id` exigen que las versiones pertenezcan a su identidad. MySQL comprueba también la secuencia al activar una versión.
 - Toda referencia entre entidades (afirmacion→fuente, accion→afirmacion_version, autoridad_compra→afirmacion_version, propuesta→fuente/intento, afirmacion_celda→celda) es FK real: la base garantiza **existencia**. PHP garantiza además **coincidencia de expediente y entorno** (todas las tablas llevan `expediente_id` o descienden de una que lo lleva), rechazando cruces con `CRUCE_ENTORNO`. La FK no ve esa condición; el validador sí.
 - Las referencias del plan y del reporte a una afirmación citan siempre `afirmacion_version.id` (nunca solo el ID lógico) y, para el E/V, `evaluacion.id` (§3.3.3).
 
@@ -499,11 +501,35 @@ Cada fila de `evaluacion` tiene `id` propio, versión, `fecha_evaluacion` y `eva
 
 | Garantiza la base de datos (FK, UNIQUE, transacción) | Valida PHP (autoridad de negocio, única vía de escritura) |
 | --- | --- |
-| Existencia de toda referencia (FK reales, sin polimorfismo) | Regla «exactamente un sujeto / una revisión / un extremo de autoridad» |
-| `fuente_principal_id` NOT NULL y FK en cada versión (INV-1 persistencia) | Que la fuente pertenezca al mismo expediente/entorno (`CRUCE_ENTORNO`) |
+| Existencia de toda referencia mediante FKs. El D3 exige un solo sujeto, una versión por revisión y un solo extremo de autoridad. | Validación previa de las mismas reglas y de los mensajes de error correspondientes. |
+| `fuente_principal_id` NOT NULL y FK en cada versión. En el D3, los disparadores también validan que la fuente principal y las adicionales correspondan al expediente y a la naturaleza de la versión. | Contexto autorizado del expediente, procedencia y fidelidad al fragmento. |
 | `UNIQUE(identidad, numero_version)`; unicidad de `presupuesto_ia` por expediente; `UNIQUE(operacion_id, numero_intento)`; `UNIQUE(celda, afirmacion)`; `UNIQUE(accion, afirmacion_version)` | Puntero activo pertenezca a la identidad; versión esperada en correcciones; idempotencia por `operacion_id` |
 | Atomicidad y aislamiento de las transacciones (corrección, aprobación, reserva de presupuesto) | Precedencia E (§4.1), POL-VIG-01 (§4.2), precedencia de celdas (§4.4), fragmento localizable, independencia E3, minimización, DEMO-, revisión humana |
 | No borrado de filas referenciadas | Solo inserción efectiva en versiones, evaluaciones, respaldos, revisiones e historial |
+
+### 3.4 Esquema manual del Documento 3
+
+El D3 cubre C1–C3 y los registros de matriz y acciones del conjunto semilla. El esquema incluye las nueve entidades obligatorias, las tablas de apoyo de ficha y evidencia (`sede`, `canal`, `autoridad_compra`, `expediente_version`, `afirmacion_version`, `afirmacion_fuente`, `evaluacion`, `revision`, `afirmacion_celda`) y el apoyo del registro manual de acciones (`accion_respaldo`, `accion_historial`). Las búsquedas anotadas, la equivalencia bilingüe entre cargos, el reporte persistido y las integraciones quedan para sus etapas. Las columnas aprobadas `afirmacion_version.propuesta_origen_id`, `revision.propuesta_id` y `accion.plan_sugerido_id` quedan reservadas en NULL y sus FKs se difieren. La revisión D3 se vincula a una versión y toda acción tiene origen manual.
+
+| Tablas D3 | Aplicación de `codigo_demo` |
+| --- | --- |
+| `organizacion` | NULL. Contiene la organización real, también en la demostración. |
+| `fuente` | NULL para fuente oficial real. Código obligatorio y `es_demo` verdadero para fuente simulada. El tipo de soporte simulado usa los tipos aprobados distintos de `oficial_cliente`, incluido `testimonio` cuando corresponda. |
+| `cargo`, `persona`, `vinculo`, `sede`, `canal`, `autoridad_compra` | Código obligatorio. En el D3 estas filas son simuladas. El vínculo puede referirse a la organización real y la persona siempre es ficticia. Las sedes y canales simulados citan fuentes simuladas. |
+| `afirmacion` | NULL para una afirmación real sobre la organización. Código obligatorio para cada afirmación simulada, incluidas las que tengan un sujeto real. |
+| `afirmacion_version`, `afirmacion_fuente`, `evaluacion`, `revision`, `afirmacion_celda` | Heredan la naturaleza de la afirmación. Cada fila simulada tiene su propio código único dentro de su tabla. La fuente principal y todos los respaldos deben tener la misma naturaleza que la versión. |
+| `expediente`, `celda_matriz`, `accion` | Código cuando la fila representa una simulación y NULL para un registro operativo sin datos simulados. El expediente de demostración puede alojar datos de ambas naturalezas. |
+| `expediente_version`, `accion_respaldo`, `accion_historial` | Heredan la naturaleza de su ficha o acción. Una acción real solo puede citar versiones reales. Una acción simulada puede consultar hechos reales como contexto del ejercicio. |
+
+En ambas bases, las FKs y los disparadores validan la existencia y compatibilidad del respaldo principal y de los adicionales. En DEMO, afirmar un hecho inventado requiere clasificarlo como simulado y respaldarlo con fuentes simuladas. PHP comprueba además la procedencia, la cita literal y el sentido de la evidencia. Ningún mecanismo estructural verifica por sí solo si un hecho es verdadero o si un nombre pertenece a una persona real. El D3 solo admite entradas de personas con nombres claramente ficticios y el tipo `no_publicada_demo`.
+
+La transacción manual inserta identidad cuando haga falta, versión, respaldo principal y adicionales, evaluación inicial y revisión. Después mueve el puntero. El disparador rechaza activar una afirmación sin respaldo principal coincidente, evaluación inicial única o revisión. El identificador UUID de la operación de corrección es el `id` de la nueva versión. PHP usa esa clave existente para reconocer reintentos antes de aplicar el control de versión esperada. Las revisiones, versiones, fuentes, evaluaciones y respaldos se conservan con permisos de solo inserción para PHP.
+
+La vista `v_afirmacion_version_historial` expone el número de versión, si es activa y si es histórica sustituida. Una versión anterior a la activa se muestra como histórica. Una versión pendiente de activar queda fuera de ese rótulo. La vista deriva ambos indicadores de los punteros y números existentes, sin una columna persistida adicional. V3 sigue siendo la vigencia del dato por antigüedad o cese documentado, y se conserva en `evaluacion` al reemplazar una versión.
+
+El D3 usa una cuenta PHP distinta por base. Las pantallas requieren lectura de las tablas y la vista, inserción en identidades de expediente y afirmación, sus versiones, respaldos, evaluaciones, revisiones y asociaciones de celda cuando correspondan. La actualización se concede por columna solo sobre `version_activa_id` de ambas identidades. La cuenta de instalación conserva los permisos de definición y lectura que usan los disparadores. Al abrir la conexión, PHP fija el modo estricto y la zona UTC para las marcas de tiempo.
+
+T-019 y las pruebas en vivo V1–V5 del D3 deben verificar el esquema ya instalado, las dos naturalezas en DEMO, el bloqueo cruzado de fuentes y el historial. La escritura de este diseño y del esquema no constituye evidencia de ejecución.
 
 ---
 
@@ -624,7 +650,7 @@ Determinista, ejecutado solo por PHP/MySQL (R-03-CA06), mismo contrato con o sin
 | INV-5 | `evaluacion.estado_e` (dominio E1–E7) y `evaluacion.vigencia_v` (dominio V1–V3) obligatorios; presentación E5 rotulada «Sugerido por PREVERIX» en directorio, plan y reporte. |
 | INV-6 | Serie `afirmacion_version`/`expediente_version` de solo inserción, puntero activo único, transacción atómica — ADR-002. |
 | INV-7 | El texto de fuentes y las salidas IA se procesan como datos: se validan contra el contrato JSON, se busca el fragmento literalmente y no se ejecuta nada; el extractor no recibe instrucciones del texto (sección 9.3). |
-| INV-8 | `persona.identificador` validado con prefijo `DEMO-` cuando `es_demo`; ausencia total de columnas de correo/teléfono en todas las tablas. |
+| INV-8 | `codigo_demo` obligatorio y con prefijo `DEMO-` en toda fila simulada de cualquier tabla; `es_demo` no lo sustituye; ausencia total de columnas de correo/teléfono. |
 
 ---
 
@@ -632,7 +658,7 @@ Determinista, ejecutado solo por PHP/MySQL (R-03-CA06), mismo contrato con o sin
 
 ### 5.0 Convenciones comunes
 
-**Identificadores unificados.** `operacion_id`: UUID emitido por PHP, uno por operación lógica, compartido por todos los intentos físicos. `intento_id`: identificador del intento físico, reservado por PHP antes de cada envío. `expediente`: id del expediente (p. ej. `EXP-DEMO-001`). `entorno`: `demo` o `real`. Toda entrada, salida y error repite `operacion_id`, `expediente` y `entorno`; una respuesta con `operacion_id` distinto al de la solicitud se descarta con `OPERACION_INCOHERENTE` antes de cualquier validación posterior.
+**Identificadores unificados.** `operacion_id`: UUID emitido por PHP, uno por operación lógica, compartido por todos los intentos físicos. `intento_id`: identificador del intento físico, reservado por PHP antes de cada envío. `expediente`: clave primaria interna (p. ej. `EXP-DEMO-001`), distinta de `codigo_demo`. `entorno`: `demo` o `real`. PHP asigna `codigo_demo` al crear la fila; los proveedores IA no lo inventan. Cualquier respuesta que serialice una fila persistida DEMO incluye su `codigo_demo`; referencias internas por ID no reemplazan el código. Toda entrada, salida y error repite `operacion_id`, `expediente` y `entorno`; una respuesta con `operacion_id` distinto al de la solicitud se descarta con `OPERACION_INCOHERENTE` antes de cualquier validación posterior.
 
 **Envolvente obligatoria de todo mensaje:** `operacion_id`, `componente` (`C4`|`C5`|`C6`), `expediente`, `entorno`, `ts` (ISO 8601 UTC).
 
@@ -1116,10 +1142,10 @@ El contexto textual enviado (prompt + datos) se mide tras minimización y antes 
 Todas las pantallas son HTML/CSS/JS sin frameworks servidas por PHP, con sesión autenticada del operador único. Estilos comunes: separación visual real/DEMO (banda y rótulo «DEMO» en entorno demo), E5 rotulado «Sugerido por PREVERIX» distinguible de los hechos, E/V visibles y separados, estados vacíos con causa, y resultado vacío sin declaración de inexistencia (R-09-CA02).
 
 ### 8.1 Ficha e historial del expediente (R-10, R-11)
-Muestra la versión activa (cliente, oferta, ruta, objetivo, idiomas, tres decisiones) con acceso al historial completo de versiones. Edición: formulario que exige autor, motivo no vacío y versión esperada; el guardado usa la corrección atómica de ADR-002. Errores: campos obligatorios faltantes (se conservan los datos introducidos, R-10-CA05), conflicto de versión (R-11-CA03), segundo cliente rechazado (R-10-CA02). Estado vacío: expediente sin versiones muestra guía de creación. Núcleo caído (PHP/MySQL): pantalla de indisponibilidad sin simular persistencia (R-10-CA04).
+Muestra la versión activa (cliente, país, oferta, ruta, objetivo, idiomas, tres decisiones) con acceso al historial completo de versiones. P1 valida cliente, país, oferta y objetivo obligatorios. Edición: formulario que exige autor, motivo no vacío y versión esperada. El guardado usa la corrección atómica de ADR-002. Errores: campos obligatorios faltantes (se conservan los datos introducidos, R-10-CA05), conflicto de versión (R-11-CA03), segundo cliente rechazado (R-10-CA02). Estado vacío: expediente sin versiones muestra guía de creación. Núcleo caído (PHP/MySQL): pantalla de indisponibilidad sin simular persistencia (R-10-CA04).
 
 ### 8.2 Fuentes y evidencias (R-01, R-02, R-04, R-07)
-Registro de fuente (URL/documento, tipo, autor/sección o «desconocido» explícito, fecha de consulta obligatoria, fecha del dato opcional) y de afirmaciones (sujeto, atributo, valor, fragmento, fuente principal, respaldos adicionales, naturaleza). Validaciones en línea: rechazo de afirmación sin fuente (INV-1), cargo sin título original, persona sin prefijo `DEMO-` en entorno demo. Panel de corroboración E3: selección de dos fuentes de dominios distintos y registro de la revisión de independencia (autor y fecha, R-04-CA01). Estados vacíos: «sin fuentes registradas»; «sin afirmaciones para esta fuente». Errores con causa específica por código de validación.
+Registro de fuente (URL/documento, tipo, autor/sección o «desconocido» explícito, fecha de consulta obligatoria, fecha del dato opcional) y de afirmaciones (sujeto, atributo, valor, fragmento, fuente principal, respaldos adicionales, naturaleza). Validaciones en línea: rechazo de afirmación sin fuente (INV-1), cargo sin título original y de cualquier fila simulada sin `codigo_demo` válido. Panel de corroboración E3: selección de dos fuentes de dominios distintos y registro de la revisión de independencia (autor y fecha, R-04-CA01). Estados vacíos: «sin fuentes registradas»; «sin afirmaciones para esta fuente». Errores con causa específica por código de validación.
 
 ### 8.3 Directorio y mapa (R-06, R-09)
 Agrupación por familia/nivel con filtros por intersección (familia, nivel, E1–E7, V1–V3). Cada cargo muestra título original/idioma/traducción, titular o «titular no registrado», vínculos, respaldos y E/V. Filtro inválido: rechazo con causa y vista previa sin aplicar (R-09-CA06). Aislamiento bidireccional demo/real (R-09-CA04). Sin filtros: todos los cargos del entorno activo (R-09-CA07). Resultado vacío: filtros aplicados + «la ausencia de resultados no implica inexistencia». MySQL caído: indisponibilidad informada sin directorio parcial (R-09-CA08). No hay organigrama interactivo ni pertinencia/autoridad derivadas de jerarquía (exclusión C3).
@@ -1156,6 +1182,8 @@ Generado por PHP, impreso a PDF desde el navegador (Decisión 3). Entorno real: 
 ### 9.1 Acceso del operador
 Un único operador autorizado. Autenticación PHP: usuario + verificación de contraseña con algoritmo de hash moderno, sesión con cookie HttpOnly/Secure (HTTPS local), bloqueo tras reintentos y registro de accesos. Sin funciones de registro público. Las credenciales del operador viven en MySQL; las de integraciones en `.env`. No se exige separación de roles en este PMV (D0 D), pero toda aprobación queda registrada con operador, fecha y motivo.
 
+**Corte manual D3, P1.** El esquema aprobado de D3 no incluye una tabla de operadores. P1 lee el usuario y el hash desde el `.env` local, verifica la contraseña en PHP y protege cada POST con sesión y CSRF. Aplica un límite de intentos por sesión y registra el resultado del acceso. Usa cookie Secure en HTTPS y admite HTTP para pruebas únicamente por loopback. La persistencia del operador en MySQL y el cierre de T-012 corresponden al diseño integral.
+
 ### 9.2 Secretos y configuración
 `.env` (fuera de Git, en `.gitignore` desde el inicio) contiene `GEMINI_API_KEY`, `GROQ_API_KEY`, `GEMINI_MODEL`, `GROQ_MODEL`, credenciales MySQL (por entorno), `MCP_TOKEN`, `N8N_WEBHOOK_TOKEN` y `N8N_CALLBACK_TOKEN` (§6.2.2; los tres tokens son secretos locales distintos). Las claves de proveedores residen además, para su uso en n8n, en el almacén de credenciales local de n8n, nunca en el workflow exportable. Las claves son del servidor: nunca se envían al navegador, ni aparecen en logs, ni en historiales de ejecución de n8n. `properties.ini`-style de XAMPP u otros artefactos con credenciales no se suben al repositorio (ya detectado `passwords.txt` en el XAMPP local: no copiar su contenido a ninguna entrega).
 
@@ -1186,7 +1214,7 @@ Matriz de disponibilidad (con PHP/MySQL operativos, R-13-CA01):
 Las funciones manuales con PHP/MySQL (ficha, registro, revisión, correcciones versionadas, directorio, auditoría determinista, plan manual, reporte) permanecen en todos los escenarios de IA/MCP/n8n. No se agrega generación determinista automática del plan (ampliación pendiente de decisión, no incorporada).
 
 ### 9.6 Arranque local (pendiente de versión)
-Secuencia documental propuesta (a concretar en tasks.md tras verificar versiones): XAMPP (Apache + motor de base de datos), servidor MCP Python (entorno virtual con SDK MCP, stdio), n8n local, importación del flujo C6, `.env` configurado, creación de bases `preverix_demo`/`preverix_real`. **Nota:** el arranque del motor queda condicionado a la decisión MariaDB/MySQL de la sección 1.2.
+Secuencia documental propuesta (a concretar en tasks.md tras verificar versiones): XAMPP/Apache, MySQL Server (instancia requerida, independiente del MariaDB detectado en XAMPP), servidor MCP Python (entorno virtual con SDK MCP, stdio), n8n local, importación del flujo C6, `.env` configurado y creación de bases `preverix_demo`/`preverix_real` en MySQL.
 
 ---
 
@@ -1204,7 +1232,7 @@ Escenarios de comprobación por elemento: **no se afirma que se hayan ejecutado*
 | R-04 | `afirmacion_fuente.revisada_independencia`; detección de dominios/origen común; precedencia §4.1 | Dos copias del mismo original → E3 denegado; fuentes oficiales contradictorias → E6 con motivo; hipótesis con fuente oficial → E5 |
 | R-05 | Contrato C6 `confianza` por afirmación; `es_inferencia`/rótulo E5; `pertinencia` separada | Paso sin respaldo → `disponible=false` con causa y fuentes vacías; E5 visible y separado en plan/reporte |
 | R-06 | `fuente.fecha_consulta/fecha_dato/fecha_tipo`; `afirmacion_version.fecha_efectiva_atributo`; `evaluacion.vigencia_v`; cálculo §4.2 | Sin fecha → V2 «fecha no disponible»; publicación 2026/vínculo 2023 → V2; fecha futura → rechazo; 12/24 meses exactos |
-| R-07 | `persona.identificador` con `DEMO-`; sin columnas de contacto; bases separadas; reporte excluye DEMO | Persona DEMO sin prefijo → rechazo; filtros sin cruce de entorno; reporte real sin datos DEMO |
+| R-07 | `codigo_demo` con prefijo `DEMO-` en toda fila simulada, en todas las tablas; sin columnas de contacto; bases separadas; reporte excluye DEMO | Fila sin código, con prefijo inválido o marcada solo por `es_demo` → rechazo; filtros sin cruce de entorno; reporte real sin datos DEMO |
 | R-08 | Validador de contrato C4; fragmento localizable; texto como dato (§9.3) | Instrucción incrustada ignorada y reportada; JSON inválido → 0 propuestas con causa |
 | R-09 | Pantalla 8.3; filtros por intersección; aislamiento bidireccional | Filtro combinado solo coincidencias; vacío con filtros visibles; MySQL caído sin directorio parcial |
 | R-10 | `expediente`/`expediente_version`; cliente único por entorno | Segundo cliente rechazado; ficha consultable tras guardar; núcleo caído sin versión fantasma |
@@ -1225,31 +1253,32 @@ Escenarios de comprobación por elemento: **no se afirma que se hayan ejecutado*
 | INV-5 | `evaluacion.estado_e`/`vigencia_v` dominios, con `id` identificado | Toda afirmación lista con E y V; E5 rotulado en directorio/plan/reporte |
 | INV-6 | Series inmutables, puntero único verificado por identidad (§3.3.2), transacción atómica, `accion_historial` de solo inserción | UPDATE directo de una versión imposible por el mecanismo de escritura; conflicto de versión ante edición concurrente; transición de acción conserva el estado anterior |
 | INV-7 | Prompts fijos, validación JSON, fragmento literal, MCP sin SQL libre | Instrucción en fuente/JSON no altera reglas ni ejecuta herramientas |
-| INV-8 | `DEMO-` validado; ausencia de columnas de contacto | Persona DEMO sin prefijo rechazada; no existe campo donde persistir un teléfono |
+| INV-8 | `codigo_demo` obligatorio y con prefijo `DEMO-` en toda fila simulada de cualquier tabla; ausencia de columnas de contacto | Rechazo de toda fila simulada sin código o con `es_demo` como único marcador; no existe campo donde persistir un teléfono |
 
 ---
 
 ## 11. Decisiones de diseño registradas
 
-1. **Extractor directo en PHP** (sección 2.4 flujo B): C4 y apoyo C5 usan el adaptador IA del núcleo, sin n8n/MCP; n8n solo para C6. Reduce puntos de fallo de la extracción y mantiene a PHP como autoridad.
-2. **Evaluación E/V como snapshot inmutable identificado** (`evaluacion` con `id` y `evaluacion_tipo`), no como columna mutable de la versión: separa historial de vigencia (ADR-002 §2.3) y permite reevaluar sin sobrescribir; plan y reporte citan `evaluacion_id` concreto.
-3. **Propuestas persistidas sin afirmación** (`propuesta`): fuente y fragmento obligatorios desde la llegada (ADR-001), procedencia (operación/intento IA o manual), revisión propia y vínculo 1 a 1 con la versión creada al aprobar (transacción atómica §3.2).
-4. **Sujeto no polimórfico:** una FK por tipo de sujeto con regla «exactamente uno» validada por PHP y respaldada por CHECK en MySQL 8 (no aplicado en MariaDB 10.4, §1.2).
-5. **Asociación celda–afirmación explícita** (`afirmacion_celda` con motivo), en lugar de recalcular pertinencia por jerarquía en cada auditoría.
-6. **Conflicto evaluado a nivel de celda antes que la utilidad** (resolución K-02, §4.4 fase 1).
-7. **Autoridad de compra como entidad documentada** (`autoridad_compra`) ligada a una afirmación versión, jamás derivada de jerarquía.
-8. **Canal como entidad propia** (`canal`) con fuente oficial, sin correos/teléfonos en ninguna parte del modelo.
-9. **Respaldos de acción normalizados** (`accion_respaldo`: versión + evaluación citada + justificación) e **historial de acción de solo inserción** (`accion_historial`), en lugar de una columna JSON opaca.
-10. **Reporte con evaluaciones citadas** (`reporte.evaluaciones_citadas`) para reconstruir el sustento E/V exacto de cada salida impresa.
-11. **Búsqueda manual anotada** (`busqueda_manual`) para distinguir «Sin investigar» de «Sin evidencia suficiente».
-12. **Transporte MCP stdio local** con token de `.env`; sin puerto expuesto a red.
-13. **Reserva de presupuesto con bloqueo transaccional del contador** por expediente (serializa concurrencia).
+1. **MySQL Server como único motor admitido:** ambas bases, `preverix_demo` y `preverix_real`, se crean y operan en MySQL; MariaDB incluido con el XAMPP detectado no satisface la decisión.
+2. **Extractor directo en PHP** (sección 2.4 flujo B): C4 y apoyo C5 usan el adaptador IA del núcleo, sin n8n/MCP; n8n solo para C6. Reduce puntos de fallo de la extracción y mantiene a PHP como autoridad.
+3. **Evaluación E/V como snapshot inmutable identificado** (`evaluacion` con `id` y `evaluacion_tipo`), no como columna mutable de la versión: separa historial de vigencia (ADR-002 §2.3) y permite reevaluar sin sobrescribir; plan y reporte citan `evaluacion_id` concreto.
+4. **Propuestas persistidas sin afirmación** (`propuesta`): fuente y fragmento obligatorios desde la llegada (ADR-001), procedencia (operación/intento IA o manual), revisión propia y vínculo 1 a 1 con la versión creada al aprobar (transacción atómica §3.2).
+5. **Sujeto no polimórfico:** una FK por tipo de sujeto con regla «exactamente uno» validada por PHP y respaldada por CHECK en MySQL 8.0.16 o posterior (§1.2).
+6. **Asociación celda–afirmación explícita** (`afirmacion_celda` con motivo), en lugar de recalcular pertinencia por jerarquía en cada auditoría.
+7. **Conflicto evaluado a nivel de celda antes que la utilidad** (resolución K-02, §4.4 fase 1).
+8. **Autoridad de compra como entidad documentada** (`autoridad_compra`) ligada a una afirmación versión, jamás derivada de jerarquía.
+9. **Canal como entidad propia** (`canal`) con fuente oficial, sin correos/teléfonos en ninguna parte del modelo.
+10. **Respaldos de acción normalizados** (`accion_respaldo`: versión + evaluación citada + justificación) e **historial de acción de solo inserción** (`accion_historial`), en lugar de una columna JSON opaca.
+11. **Reporte con evaluaciones citadas** (`reporte.evaluaciones_citadas`) para reconstruir el sustento E/V exacto de cada salida impresa.
+12. **Búsqueda manual anotada** (`busqueda_manual`) para distinguir «Sin investigar» de «Sin evidencia suficiente».
+13. **Transporte MCP stdio local** con token de `.env`; sin puerto expuesto a red.
+14. **Reserva de presupuesto con bloqueo transaccional del contador** por expediente (serializa concurrencia).
 
 ## 12. Pendientes y datos técnicos no verificados
 
 | Pendiente | Estado | Destino |
 | --- | --- | --- |
-| Motor de BD: XAMPP instalado = **MariaDB 10.4.32** (verificado 05/12/2026); el stack exige MySQL | Incompatibilidad por resolver; decisión del equipo (instalar MySQL real, aceptar MariaDB documentando diferencias, u otra alternativa) | tech.md + decisión del equipo, antes de cualquier tarea de implementación |
+| Motor D3: MySQL Community Server 8.4.13 con InnoDB (§1.2) | Pendientes la conexión autenticada de PHP y la comprobación de las restricciones después de instalar el esquema. | T-005, T-019 y tech.md |
 | Versiones de PHP, Python, SDK MCP, n8n, XAMPP (panel) | Por verificar con los métodos de tech.md | tech.md |
 | Modelos Gemini y Groq exactos y verificación del contrato JSON de cada uno; **compatibilidad del cliente MCP de n8n con stdio** (§6.2.5) y versión de n8n | Pendiente; no se fijan identificadores ni se afirma que funciona | tech.md |
 | Equipo, integrantes y responsabilidades | Pendiente, no bloquea el diseño | README |
@@ -1273,7 +1302,7 @@ Revisión documental; ninguna comprobación se ha ejecutado. Sin contradicciones
 | --- | --- |
 | Tabla `propuesta` con fuente obligatoria, fragmento, estado sugerido, procedencia, revisión y vínculo 1 a 1 con la versión creada al aprobar | 3.2 |
 | Transacción atómica de aprobación propuesta → afirmación (9 pasos, con E/V recalculados por PHP) | 3.2 |
-| Referencia polimórfica eliminada: una FK por tipo de sujeto + regla «exactamente uno» (PHP + CHECK en MySQL 8; advertencia MariaDB 10.4) | 3.2, 3.3.1 |
+| Referencia polimórfica eliminada: una FK por tipo de sujeto + regla «exactamente uno» (PHP + CHECK en MySQL 8.0.16+) | 3.2, 3.3.1 |
 | `afirmacion_celda` como asociación explícita celda–afirmación con motivo | 3.2 |
 | `accion_respaldo` (respaldos múltiples con versión y evaluación citada) y `accion_historial` (solo inserción) | 3.2 |
 | `reporte` con `evaluaciones_citadas` | 3.2, 3.3.3 |
@@ -1318,7 +1347,7 @@ Revisión documental; ninguna comprobación se ha ejecutado. Sin cambios en requ
 
 | Pendiente | Estado | Destino |
 | --- | --- | --- |
-| Motor de BD: MariaDB 10.4.32 vs MySQL (§1.2) | Incompatibilidad por resolver; decisión del equipo | tech.md + decisión del equipo |
+| Motor de BD: MySQL Server definido; el XAMPP local solo acredita MariaDB 10.4.32 | Provisionar y verificar conexión MySQL efectiva; MariaDB no satisface la decisión | T-001, T-005 y tech.md |
 | Versiones de PHP, Python, SDK MCP, n8n, XAMPP | Por verificar con los métodos de tech.md | tech.md |
 | Modelos Gemini y Groq; compatibilidad cliente MCP de n8n con stdio (§6.2.5) | Pendiente; no se fijan identificadores ni se afirma que funciona | tech.md |
 | Equipo e integrantes | Pendiente, no bloquea el diseño | README |
@@ -1328,4 +1357,12 @@ Revisión documental; ninguna comprobación se ha ejecutado. Sin cambios en requ
 
 ---
 
-Detenido para revisión de design.md. No se genera tasks.md ni se ejecutan tareas en esta etapa.
+La revisión original de design.md terminó aquí; la sección siguiente registra decisiones posteriores.
+
+### 13.4 Actualización de decisiones de motor y código DEMO
+
+Esta actualización fijó MySQL Server como único motor admitido y amplió R-07/INV-8 a toda fila simulada. El D3 precisó la separación entre entorno y naturaleza de la fila, y aprobó la versión objetivo en §1.2.
+
+### 13.5 Enmiendas del Documento 3
+
+§3.4 delimita el esquema manual, la mezcla de filas reales y simuladas en DEMO, el origen obligatorio de la evidencia y el historial derivado. §3.2 y §8.1 incorporan el país obligatorio de la ficha. La bitácora registra el antes, el ahora y el motivo de cada cambio en su bloque D.

@@ -29,7 +29,7 @@ Groq es un respaldo adicional definido por el D0, no una exigencia del Documento
 
 No introducir React, un backend Node adicional, PostgreSQL, SQLite, base vectorial, proveedores de IA distintos de Gemini/Groq ni otros servidores MCP. La dependencia de ejecución de n8n no añade un backend del producto.
 
-El motor requerido es MySQL. Si XAMPP instalado incorpora MariaDB, registrar el motor real e informar la diferencia antes de modificar el stack o asumir equivalencia. El diseño deberá documentar cómo se satisface MySQL o dejar explícita la incompatibilidad por resolver; el nombre «XAMPP» no verifica por sí solo el motor.
+El motor definido y requerido es MySQL Server; MariaDB no es sustituto admitido. El XAMPP local detectado incorpora MariaDB 10.4.32, por lo que el entorno de ejecución debe provisionar MySQL Server y configurar PHP, MCP y las herramientas de administración para conectarse a ese motor. El nombre «XAMPP» no verifica el motor de la conexión. Registrar la versión efectiva y comprobarla en la conexión objetivo antes de crear las bases o ejecutar migraciones; no conectar ni desplegar el PMV sobre MariaDB.
 
 Las versiones instaladas de XAMPP/PHP/MySQL, Python/SDK MCP, n8n y modelos Gemini/Groq se verifican y registran en `tech.md`, junto con el método de comprobación. No inventar versiones ni sustituirlas por «última». La versión mínima funcional de C1–C6 se refiere al alcance de C, no a números de versión.
 
@@ -42,15 +42,24 @@ El auditor mantiene cálculo determinista en PHP, contrato JSON y listado de vac
 | Elemento | Versión/modelo | Comprobación que debe registrar el equipo |
 | --- | --- | --- |
 | XAMPP | Por verificar | Versión del panel/instalador utilizado. |
-| PHP | Por verificar | `php -v` en el entorno del proyecto. |
-| MySQL y motor real | Por verificar | `SELECT VERSION(), @@version_comment;` en la conexión objetivo. |
+| PHP | PHP 8.2.12 CLI (XAMPP) | `C:\xampp\php\php.exe --version`; módulos `PDO` y `pdo_mysql` presentes, 06/12/2026. |
+| MySQL y motor real | MySQL Community Server 8.4.13, InnoDB | Comprobación PDO en una instancia temporal aislada, 06/12/2026: `VERSION()`, `@@version_comment`, `DATABASE()` y `@@SESSION.foreign_key_checks`; 53 y 59 restricciones CHECK en DEMO y real. |
 | Python | Por verificar | `python --version` del servidor MCP. |
 | SDK MCP | Por verificar | Metadatos del paquete instalado en su entorno virtual. |
 | n8n | Por verificar | Versión mostrada por la instancia local. |
 | Modelo Gemini | Por verificar | Identificador configurado y prueba del contrato JSON. |
 | Modelo Groq | Por verificar | Identificador configurado y prueba del mismo contrato JSON. |
 
-No se usan las versiones del equipo que redactó estos documentos como si fueran las de tu proyecto. Confirmar MySQL: el nombre XAMPP por sí solo no prueba el motor. No dar por equivalente MariaDB ni cambiar el stack silenciosamente.
+No se usan las versiones del equipo que redactó estos documentos como si fueran las de tu proyecto. La decisión de motor ya está cerrada: se usará MySQL, no MariaDB. El nombre XAMPP por sí solo no prueba el motor; registrar versión y distribución de la conexión efectiva.
+
+### Verificación de conexión del núcleo manual (06/12/2026)
+
+La instancia temporal aislada ejecutó `database/schema.sql` y `database/seed.sql` con una cuenta de migración distinta. Las cuentas PHP temporales tuvieron solo `SELECT` sobre su base asignada; ambas fueron denegadas al intentar DDL y al seleccionar la otra base.
+
+- **DEMO:** PDO reportó MySQL Community Server 8.4.13, `preverix_demo`, `foreign_key_checks=1` y zona de sesión `+00:00`. La consulta preparada recuperó el expediente activo «Minera Las Bambas», Perú.
+- **Real:** los mismos controles reportaron `preverix_real`; el diagnóstico contó 20 tablas y cero filas.
+- **Fallos seguros:** entorno inválido, credenciales incorrectas y servidor inaccesible produjeron errores sin contraseña, DSN, host ni detalle del driver, y no probaron el otro entorno.
+- **Alcance pendiente:** la instancia y sus usuarios eran temporales; no se conservan credenciales de aplicación en este repositorio. Repetir el diagnóstico tras configurar el `.env` local. T-019 debe probar los casos de integridad; T-035 aún requiere pertenencia de referencias y minimización. P1–P4 y V1–V5 siguen pendientes.
 
 ## Integraciones y contratos por diseñar
 

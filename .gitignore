@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+app/config.php
 passwords.txt
 properties.ini
 *.key

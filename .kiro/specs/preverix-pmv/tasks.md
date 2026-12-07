@@ -276,7 +276,7 @@ graph TD
 
 | ID | Situación y condición de cierre | Alcance |
 | --- | --- | --- |
-| BLQ-01 | **Pendiente.** MySQL sigue siendo el motor exigido. El entorno descrito en el diseño usa MariaDB 10.4.32, que sí aplica restricciones `CHECK` cuando `check_constraint_checks` está activo en la sesión. T-005 requiere una decisión expresa del equipo y evidencia de motor, versión y configuración efectivos. T-019 comprobará las restricciones del esquema autorizado. [Notas de MariaDB 10.2](https://mariadb.com/docs/release-notes/community-server/old-releases/10.2/what-is-mariadb-102) · [Configuración de CHECK](https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables#check_constraint_checks). | Creación y uso de las bases objetivo. El evaluador de T-030 puede comprobar E/V con datos DEMO autocontenidos antes de las migraciones. |
+| BLQ-01 | **Verificado para el núcleo manual (06/12/2026).** T-005 comprobó por PDO una instancia aislada de MySQL Community Server 8.4.13 y las restricciones CHECK del esquema. No se crean bases ni se ejecutan migraciones en MariaDB. T-019 aún debe probar los casos de integridad de la aplicación. | Creación y uso de las bases MySQL. El `.env` persistente se configura localmente; el evaluador de T-030 puede comprobar E/V con datos DEMO autocontenidos antes de las migraciones. |
 | BLQ-02 | T-001 verifica PHP. T-002 verifica Python y SDK MCP de forma independiente. | PHP para sus consumidores. Python/SDK MCP para diagnóstico MCP, servidor MCP y verificaciones que usan la integración. |
 | BLQ-03 | T-003 registra la decisión sobre el transporte y evidencia el intercambio n8n–MCP autenticado en las versiones objetivo, incluida una lectura DEMO y la denegación sin token válido. Una alternativa pendiente o una prueba fallida mantienen abierto el bloqueo. | T-051 y los recorridos que requieren la conexión n8n–MCP. T-050 comprueba las herramientas con el SDK de forma local. |
 | BLQ-04 | La compatibilidad se cierra por componente con modelos, modo de salida y evidencia DEMO de ambos proveedores. T-004 cierra C4, T-008 cierra C6 y T-009 califica el apoyo opcional de C5. | T-048 requiere la calificación de C4 y T-052 la de C6. Si se habilita el apoyo real de C5, requiere su propia calificación. El núcleo manual, las comprobaciones locales de contratos y la conexión n8n–MCP se programan independientemente de los modelos. |
@@ -292,7 +292,7 @@ El inventario y la configuración se pueden preparar por separado. Las oleadas s
 **Entregable:** Ficha de versiones locales con evidencia reproducible.
 
 - [ ] Registrar la versión del panel XAMPP, la salida de versión del ejecutable y la identidad del motor y versión devueltos por la conexión objetivo. Distinguir la distribución instalada del motor efectivamente utilizado.
-- [ ] Registrar la salida de `php -v` para el entorno del proyecto. Si la conexión objetivo usa MariaDB, derivar la decisión a T-005.
+- [ ] Registrar la salida de `php -v` para el entorno del proyecto. Confirmar que la conexión objetivo reporta MySQL Server; una conexión a MariaDB no cumple el stack y debe corregirse antes de continuar.
 
 **Dependencias:** ninguna
 
@@ -357,21 +357,22 @@ El inventario y la configuración se pueden preparar por separado. Las oleadas s
 
 ---
 
-### T-005: Decisión del equipo sobre el motor exigido
+### T-005: Provisionar y verificar MySQL Server
 
-**Entregable:** Decisión documentada de motor, versión objetivo y restricciones de integridad.
+**Entregable:** Conexión efectiva a MySQL Server y versión/configuración verificadas. La decisión de motor está cerrada: MariaDB no es alternativa.
 
-- [ ] Mantener MySQL como motor exigido. Si la conexión usa MariaDB, elevar al equipo las alternativas ya documentadas en §1.2. Cualquier excepción de motor requiere decisión expresa y actualización de las fuentes que fijan el stack.
-- [ ] Registrar que MariaDB aplica restricciones `CHECK` desde la serie 10.2, también en 10.4. En esa rama pueden declararse sobre columnas o tablas y se comprueban al insertar o actualizar. La variable dinámica `check_constraint_checks` tiene alcance global y de sesión, está en `ON` de forma predeterminada y permite desactivar la comprobación. La evaluación propuesta debe usar la configuración efectiva de la sesión y una expresión admitida por la versión y las acciones referenciales del esquema objetivo. [Notas oficiales de MariaDB 10.2](https://mariadb.com/docs/release-notes/community-server/old-releases/10.2/what-is-mariadb-102) · [Restricciones CHECK de MariaDB](https://mariadb.com/docs/server/reference/sql-statements/data-definition/constraint#check-constraints) · [Variable `check_constraint_checks`](https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables#check_constraint_checks).
-- [ ] Para MySQL, confirmar que la versión objetivo aplica `CHECK` desde 8.0.16 y que la restricción está habilitada. Programar en T-019 pruebas para cero, una y varias referencias, además de la validación PHP, con el motor aprobado y la configuración efectiva. [Manual de MySQL 8.0](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html).
+- [x] Provisionar MySQL Server y configurar la conexión de la aplicación y las herramientas. Registrar la salida de `SELECT VERSION(), @@version_comment;` y comprobar que identifica MySQL, no MariaDB.
+- [x] Usar una versión MySQL 8.0.16 o posterior que aplique restricciones `CHECK`; registrar la versión y confirmar que las restricciones estén habilitadas. T-019 prueba los casos cero, una y varias referencias junto con la validación PHP. [Manual de MySQL 8.0](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html).
+
+**Evidencia (06/12/2026):** `tech.md`, verificación PDO de la instancia temporal MySQL Community Server 8.4.13; `information_schema` mostró 53 CHECK en DEMO y 59 en real. Las pruebas de comportamiento permanecen en T-019.
 
 **Dependencias:** T-001
 
-**Bloqueos:** ninguno
+**Bloqueos:** BLQ-01
 
-**Ref:** `design.md` §1.2 (motor exigido), §3.2 (afirmación), §3.3.1 (exactamente uno), §3.3.6 (garantías), §11 decisión 4, §12 (pendiente de motor) y §13.1 (referencia de sujeto). `tech.md` §Stack exigido. La afirmación sobre la falta de aplicación de `CHECK` en MariaDB sigue pendiente de corregir en el diseño.
+**Ref:** `design.md` §1.2 (motor definido), §3.2 (código DEMO), §3.3.1 (exactamente uno), §3.3.6 (garantías), §11 (decisiones) y §12 (provisión pendiente). `tech.md` §Stack exigido.
 
-**Terminado cuando:** El equipo documenta la decisión y la versión efectiva del motor objetivo, con sus condiciones de integridad. El soporte documentado de `CHECK` por sí solo deja BLQ-01 pendiente. T-019 comprobará el comportamiento del esquema con el motor autorizado.
+**Terminado cuando:** La conexión objetivo se identifica como MySQL Server con versión compatible y restricciones `CHECK` activas; la evidencia queda en `tech.md`. No se acepta MariaDB como cierre de BLQ-01.
 
 ---
 
@@ -444,13 +445,15 @@ El inventario y la configuración se pueden preparar por separado. Las oleadas s
 
 ## Grupo 2 — Persistencia y acceso
 
-T-013 a T-018 crean las tablas en las dos bases. T-019 agrega las claves foráneas diferidas y deja listo el esquema para las escrituras de aplicación.
+T-013 a T-018 crean las tablas en las dos bases. Cada tabla persistente, incluidas las tablas de relación, versiones, auditoría, propuestas, operaciones e intentos de IA, incorpora `codigo_demo`: obligatorio y `DEMO-`-prefijado en cada fila de la base DEMO, NULL en real, con unicidad por tabla. `es_demo` no sustituye este código. T-019 valida la integridad y permisos.
 
 ### T-010: Bases DEMO/real y permisos iniciales de PHP
 
 **Entregable:** Dos bases aisladas y cuentas locales de acceso controlado.
 
-- [ ] Preparar `preverix_demo` y `preverix_real` con las credenciales de PHP por entorno preparadas en T-011 y una cuenta separada para migraciones. Restringir la cuenta de aplicación a su entorno y delegar permisos por tabla a T-019, tras crear el esquema.
+- [x] Preparar `preverix_demo` y `preverix_real` con las credenciales de PHP por entorno preparadas en T-011 y una cuenta separada para migraciones. Restringir la cuenta de aplicación a su entorno y delegar permisos por tabla a T-019, tras crear el esquema.
+
+**Evidencia (06/12/2026):** esquema y semilla instalados con la cuenta de migración en instancia temporal; dos usuarios PHP distintos tuvieron solo `SELECT` sobre su base y se comprobó denegación de DDL y acceso cruzado. Los permisos de escritura continúan en T-019.
 
 **Dependencias:** T-005, T-011
 
@@ -466,8 +469,10 @@ T-013 a T-018 crean las tablas en las dos bases. T-019 agrega las claves foráne
 
 **Entregable:** Configuración local del núcleo y exclusión de secretos del repositorio.
 
-- [ ] Preparar `.env` y `.gitignore` para PHP y credenciales de conexión separadas de DEMO y real. Comprobar que los archivos de secretos se ignoran y que sus valores no están rastreados.
-- [ ] Mantener la configuración de PHP/base como único requisito de configuración para cargar el núcleo. T-006 agrega los secretos de integración local y T-007 agrega claves/modelos IA. Verificar la carga de configuración básica con esas variables ausentes y dejar la comprobación de la sesión y escritura a las tareas del núcleo.
+- [x] Preparar `.env` y `.gitignore` para PHP y credenciales de conexión separadas de DEMO y real. Comprobar que los archivos de secretos se ignoran y que sus valores no están rastreados.
+- [x] Mantener la configuración de PHP/base como único requisito de configuración para cargar el núcleo. T-006 agrega los secretos de integración local y T-007 agrega claves/modelos IA. Verificar la carga de configuración básica con esas variables ausentes y dejar la comprobación de la sesión y escritura a las tareas del núcleo.
+
+**Evidencia (06/12/2026):** con un `.env` temporal ignorado, solo con variables MySQL (sin claves IA ni tokens), ambos comandos CLI conectaron y completaron las verificaciones. `.gitignore` excluye `.env` y `git ls-files` no lo registra. El archivo temporal se retiró; el usuario configura sus credenciales locales según README.
 
 **Dependencias:** ninguna
 
@@ -630,6 +635,7 @@ T-013 a T-018 crean las tablas en las dos bases. T-019 agrega las claves foráne
 
 - [ ] Tras crear las tablas, cerrar las FKs de `expediente.version_activa_id`, `afirmacion.version_activa_id`, `afirmacion_version.propuesta_origen_id` y `revision.propuesta_id`. Completar la unicidad nullable de `propuesta_origen_id` para conservar la relación 1 a 1 junto con `propuesta.afirmacion_version_id`.
 - [ ] Mantener FKs restrictivas ante borrado de fuentes/respaldos referenciados y aplicar `CHECK` para exactamente una FK de sujeto, de revisión y de autoridad de compra, conforme al motor y condiciones de T-005. PHP verifica además pertenencia de identidad, expediente y entorno (T-035 y tareas consumidoras).
+- [ ] Inspeccionar todas las tablas persistentes en ambas bases: cada tabla contiene `codigo_demo`; la base DEMO rechaza NULL, código sin prefijo `DEMO-` y duplicados dentro de la tabla; la base real rechaza códigos DEMO. Verificarlo también en tablas de relación, versiones, propuestas, auditoría y registros IA. `es_demo` sin código no puede persistir una fila simulada.
 - [ ] Asignar permisos por tabla y operación a PHP: inserción para registros históricos y actualización controlada donde se necesite (p. ej. punteros y estado operativo); eliminar permisos de DDL y modificación/borrado de históricos. T-050 configura las vistas y el rol restringido de MCP.
 - [ ] Verificar esquema limpio y ciclo de creación de identidad → primera versión → activación, y propuesta → versión → enlace de aprobación, con FKs activas. Comprobar con datos preparados. T-020, T-024 y T-043 prueban después el rechazo en PHP de FKs válidas que pertenezcan a otra identidad.
 
@@ -639,7 +645,7 @@ T-013 a T-018 crean las tablas en las dos bases. T-019 agrega las claves foráne
 
 **Ref:** `design.md` §§3.2, 3.3.1–3.3.6. R-01-CA04, R-11-CA04, INV-1 e INV-6. ADR-001 §2.2 y ADR-002 §2.2.
 
-**Terminado cuando:** En ambas bases, la inspección del esquema confirma las FKs y la sesión usa las restricciones activas del motor aprobado. Los casos de exactamente una FK de sujeto, revisión y autoridad aceptan una referencia válida y rechazan cero o varias. Se rechazan referencias inexistentes, versiones/procedencias duplicadas y borrado de filas referenciadas. Los permisos PHP de históricos solo permiten las operaciones previstas.
+**Terminado cuando:** En ambas bases, la inspección del esquema confirma las FKs y la sesión MySQL usa las restricciones activas. Los casos de exactamente una FK de sujeto, revisión y autoridad aceptan una referencia válida y rechazan cero o varias. Cada tabla satisface las reglas de `codigo_demo`; se rechazan referencias inexistentes, códigos DEMO nulos/sin prefijo/duplicados, versiones/procedencias duplicadas y borrado de filas referenciadas. Los permisos PHP de históricos solo permiten las operaciones previstas.
 
 ---
 
@@ -675,14 +681,17 @@ El registro y las correcciones consumen el evaluador DEMO de T-030. El modo manu
 
 **Entregable:** Ficha del expediente con historial y corrección atómica.
 
-- [ ] Crear ficha con cliente, oferta, ruta R00→R01, objetivo y las tres decisiones obligatorias de D0 B. Los idiomas son opcionales, con español por defecto. Crear la identidad, la versión inicial, su puntero y las nueve celdas de T-032 en la misma transacción.
-- [ ] Implementar rechazo de segundo cliente: si el expediente/entorno ya tiene cliente, rechazar con causa y conservar datos originales (R-10-CA02)
-- [ ] Mostrar la ficha activa y sus versiones históricas íntegras solo en el expediente/entorno activo. Aplicar la validación y selección de conexión de T-035.
-- [ ] Implementar corrección atómica (ADR-002 §2.2): recibir identidad, versión esperada, nuevos datos, autor, motivo, operacion_id; validar; bloquear fila del puntero con SELECT FOR UPDATE; verificar coincidencia de versión esperada; si coincide insertar v n+1 y actualizar puntero; si no coincide devolver conflicto sin insertar; COMMIT o rollback total
-- [ ] Implementar rechazo si motivo o autor están vacíos (R-11-CA02)
-- [ ] Implementar idempotencia por operacion_id: misma operacion_id → resultado ya registrado, sin nueva versión (R-11-CA08)
-- [ ] Implementar pantalla de indisponibilidad cuando PHP/MySQL no están disponibles, sin simular persistencia (R-10-CA04)
-- [ ] Verificar que campos obligatorios faltantes conservan los datos introducidos (R-10-CA05)
+- [x] Crear ficha con cliente, país, oferta, ruta R00→R01, objetivo y las tres decisiones obligatorias de D0 B. Los idiomas son opcionales, con español por defecto. Crear la identidad, la versión inicial, su puntero y las nueve celdas de T-032 en la misma transacción.
+- [x] Rechazar el alta de un segundo cliente en el entorno e informar la causa, conservando los datos originales (R-10-CA02).
+- [x] Mostrar la ficha activa y sus versiones históricas íntegras solo en el expediente y entorno activos. Aplicar la validación y selección de conexión de T-035 para P1.
+- [x] Corregir la ficha según ADR-002 §2.2. Validar identidad, versión esperada, nuevos datos, autor, motivo y operación. Bloquear la identidad con `SELECT … FOR UPDATE`, insertar la sucesora y activar el puntero en una misma transacción.
+- [x] Rechazar los cambios si el motivo o el autor están vacíos (R-11-CA02).
+- [x] Devolver el resultado ya registrado al repetir el identificador de operación (R-11-CA08).
+- [x] Informar la indisponibilidad de MySQL sin simular persistencia (R-10-CA04).
+- [ ] Verificar la respuesta del servidor web cuando PHP no está disponible (R-10-CA04).
+- [x] Verificar que los campos obligatorios faltantes conservan los datos introducidos (R-10-CA05).
+
+**Evidencia D3.** P1 pasó en Chrome y MySQL aislado con cuentas separadas. El diagnóstico del entorno local persistente quedó bloqueado. El inicializador de T-032 se verificó desde P1. [Bitácora con reproducción y líneas](../../../docs/bitacora-dia3.md#c3-p1--ficha-del-expediente-t-020)
 
 **Dependencias:** T-012, T-019, T-032, T-035
 
@@ -718,7 +727,7 @@ El registro y las correcciones consumen el evaluador DEMO de T-030. El modo manu
 **Entregable:** Formularios y servicios separados para cargo, persona y vínculo.
 
 - [ ] Implementar registro de cargo: titulo_original obligatorio (rechazo «título original obligatorio» si falta, R-02-CA05); idioma y traduccion en campos independientes (traducir no modifica titulo_original, R-02-CA03); sin titular obligatorio; mostrar «titular no registrado» cuando sin vínculo a persona (R-02-CA01)
-- [ ] Implementar registro de persona: sin campo textual «cargo» (R-02-CA02); sin campos de correo/teléfono/contacto (INV-8, R-07-CA02); si es_demo=TRUE validar que identificador empiece por DEMO- y nombre evidentemente ficticio (R-07-CA01); si no tiene DEMO- → rechazo con causa
+- [ ] Implementar registro de persona: sin campo textual «cargo» (R-02-CA02); sin campos de correo/teléfono/contacto (INV-8, R-07-CA02); persona simulada requiere `codigo_demo` con prefijo `DEMO-` y nombre evidentemente ficticio (R-07-CA01); `es_demo` sin código → rechazo con causa
 - [ ] Implementar registro de vínculo: cargo_id opcional (INV-3); fechas inicio/fin opcionales (R-02-CA04); ausencia de fecha_fin no implica continuidad (no mostrar como vigente automáticamente)
 - [ ] Verificar que el formulario no ofrece campos de contacto en ninguna entidad
 - [ ] Verificar que persona, organización y vínculo son entidades distintas. Permitir persona sin cargo y vínculo con `cargo_id=NULL`. Aplicar T-035 a referencias y datos; una vacancia documentada se implementa en T-028.
@@ -729,7 +738,7 @@ El registro y las correcciones consumen el evaluador DEMO de T-030. El modo manu
 
 **Ref:** `design.md` §§3.2, 8.2 y 9.4. R-02-CA01 a R-02-CA05, R-07-CA01, R-07-CA02; INV-2, INV-3 e INV-8.
 
-**Terminado cuando:** sin titulo_original → rechazo; cargo sin titular → «titular no registrado»; persona DEMO sin DEMO- → rechazo; formulario sin campos de contacto; vínculo sin fecha_fin persiste sin inferir continuidad; traducir no modifica titulo_original
+**Terminado cuando:** sin titulo_original → rechazo; cargo sin titular → «titular no registrado»; persona simulada sin `codigo_demo` `DEMO-` → rechazo; formulario sin campos de contacto; vínculo sin fecha_fin persiste sin inferir continuidad; traducir no modifica titulo_original
 
 ---
 
@@ -898,6 +907,8 @@ T-035 entrega las validaciones compartidas de entorno y minimización. T-031 con
 ### T-033: C3 Directorio y mapa
 
 **Entregable:** Directorio y mapa filtrable con evidencia y vigencia visibles.
+
+**Avance P2/P3 (06/12/2026):** directorio manual implementado en `app/directorio.php` y `app/directorio-data.php`. Se verificaron agrupación, intersección, E1/E5, V3/V5, filtros inválidos y aislamiento con MySQL DEMO y Edge. P3 está implementada en `app/detalle.php` y `app/detalle-data.php`: V2 desde P2, historial de DEMO-AFI-006 con fuentes y E/V por versión, navegación con filtros, persona E7 y respaldos adicionales verificados en Edge; 45 comprobaciones de integración de solo lectura. Véase `docs/bitacora-dia3.md` §§C.4–C.5. No se cierra la tarea integral: declaración documentada de vacancia (T-028), autoridad/equivalencia (T-034) y escritura de P4 siguen pendientes. T-035 se aplica al contexto y las lecturas de P2/P3; sus consumidores de escritura e IA siguen pendientes.
 
 - [ ] Implementar agrupación de cargos por familia/nivel con filtros por intersección: familia, nivel, estado E (E1–E7), estado V (V1–V3) (R-09-CA01)
 - [ ] Implementar que E5 se muestra rotulado «Sugerido por PREVERIX» distinguible de los hechos (R-09-CA03)
@@ -1380,7 +1391,7 @@ T-071 puede cotejar invariantes localmente con datos DEMO preparados. T-072 comp
 - [ ] Verificar INV-5: toda afirmación listada muestra un E válido y un V válido; rechazar evaluaciones fuera de los dominios y comprobar E5 rotulado «Sugerido por PREVERIX» en directorio, plan y reporte
 - [ ] Verificar INV-6: UPDATE directo en afirmacion_version imposible por mecanismo PHP; conflicto de versión ante edición concurrente; toda transición de accion conserva estado anterior
 - [ ] Verificar INV-7: usar texto de fuente y salidas DEMO para C4 y C6; la instrucción incrustada no modifica reglas ni provoca ejecución de herramientas. Verificar la advertencia con los casos locales; la evidencia de MCP/n8n integrado se recoge aparte en T-070, comprobación 7
-- [ ] Verificar INV-8: persona DEMO sin prefijo DEMO- rechazada; sin campos de correo/teléfono en ninguna tabla
+- [ ] Verificar INV-8: para cada tabla persistente, probar una fila DEMO válida y rechazar la misma fila sin `codigo_demo`, con prefijo distinto de `DEMO-`, con código duplicado o con solo `es_demo`; comprobar `codigo_demo=NULL` en real. Sin campos de correo/teléfono en ninguna tabla.
 
 **Dependencias:** T-033, T-044, T-062, T-064
 
@@ -1423,7 +1434,7 @@ T-071 puede cotejar invariantes localmente con datos DEMO preparados. T-072 comp
 - [ ] Actualizar `validacion.md` §D con los resultados reales de las tareas ejecutadas (herramienta, uso y estado)
 - [ ] Actualizar `README.md` con: equipo e integrantes, versiones verificadas (PHP, Python, SDK MCP, n8n, motor BD, modelos Gemini/Groq), estado del proyecto
 - [ ] Verificar que ningún ID de criterio o elemento en `validacion.md` apunta a algo inexistente en `requirements.md` o `design.md`
-- [ ] Registrar las brechas de diseño y la evidencia por criterio de la matriz. Vincular el transporte demostrado por T-003, la decisión de motor y la calificación de modelos por componente. Cotejar conjuntamente la evidencia local de T-071 y el caso integrado de C6 de T-070 para INV-7. Identificar el apoyo real de C5 como deshabilitado o citar su evidencia cuando se habilite. Mantener pendiente toda comprobación sin evidencia.
+- [ ] Registrar las brechas de diseño y la evidencia por criterio de la matriz. Vincular el transporte demostrado por T-003, la verificación de la conexión MySQL de T-005 y la calificación de modelos por componente. Cotejar conjuntamente la evidencia local de T-071 y el caso integrado de C6 de T-070 para INV-7. Identificar el apoyo real de C5 como deshabilitado o citar su evidencia cuando se habilite. Mantener pendiente toda comprobación sin evidencia.
 
 **Dependencias:** T-070, T-071, T-072
 
@@ -1478,7 +1489,7 @@ Cada criterio tiene tareas de implementación, una verificación asignada y un r
 | R-06-CA05 | T-021, T-023, T-024, T-030 | T-070 · cierre de T-021/T-030 y corrección | En registros, correcciones y evaluación, poner fecha de hecho o consulta posterior al día de evaluación; cada caso rechaza con causa. |
 | R-06-CA06 | T-033, T-064 | T-070 · caso de esta fila | Mostrar E y V separados en directorio y reporte; V2/V3 con advertencia visible y sin acreditar actualidad o R00. |
 | R-06-CA07 | T-015, T-023, T-030 | T-070 · comprobación 6 y persistencia | Inspeccionar fecha efectiva, fecha del documento y consulta en campos separados. Cambiar solo la consulta válida y verificar mismo V. |
-| R-07-CA01 | T-022 | T-070 · caso de esta fila | Intentar persona simulada con y sin prefijo DEMO- o nombre obviamente ficticio; comprobar rechazo de casos inválidos. |
+| R-07-CA01 | T-014, T-019, T-022 | T-070 · caso de esta fila | Probar filas simuladas en entidades distintas, con código `DEMO-` válido, ausente, sin prefijo y duplicado; `es_demo` solo no basta. En personas, comprobar también el nombre ficticio. |
 | R-07-CA02 | T-014, T-022, T-035 | T-070 · caso de esta fila | Inspeccionar ausencia de campos de teléfono/correo en tablas y pantallas; intentar persistir esos datos y comprobar rechazo. |
 | R-07-CA03 | T-035, T-064 | T-070 · caso de esta fila | Preparar datos restringidos con respaldo no oficial; validar que se excluyen de publicación como hechos y se conserva el respaldo sujeto a sus restricciones. |
 | R-07-CA04 | T-035, T-064 | T-070 · comprobación 4 | Demostrar aislamiento con datos de ambos entornos y revisar HTML/PDF real sin personas, fuentes o afirmaciones DEMO. |
@@ -1562,14 +1573,14 @@ T-071 verifica los casos locales. «Reutiliza» remite al procedimiento de otra 
 | INV-5 | T-015, T-023, T-030, T-033, T-060, T-061, T-064 | T-071 · INV-5; reutiliza R-05-CA01 y R-06-CA06 | Toda afirmación lleva un estado E de E1–E7 y un V de V1–V3. Rechazar valores fuera de dominio y ver E5 distinguible con el rótulo «Sugerido por PREVERIX» en directorio, plan y reporte. |
 | INV-6 | T-019, T-020, T-024, T-043, T-063 | T-071 · INV-6; reutiliza comprobación 3 de T-070 | Corregir ficha y afirmación; ver versión nueva, activa única e histórica sustituida íntegra. Probar conflicto concurrente, rechazar cambios directos del histórico con la cuenta PHP y comprobar autor, fecha y motivo en el historial de acciones. |
 | INV-7 | T-041, T-044, T-050, T-052, T-060 | T-071 · INV-7 (local); T-070 · comprobación 7 (integración C6) | Introducir una instrucción inocua como dato de fuente, salida de IA y contexto MCP. Ver que se advierte al operador, permanece el contrato y no cambian reglas ni se invocan herramientas por la instrucción. |
-| INV-8 | T-014, T-022, T-035 | T-071 · INV-8; reutiliza R-07-CA01/CA02 | Aceptar persona simulada con prefijo `DEMO-` y nombre ficticio reconocible; rechazar su ausencia. Inspeccionar tablas y formularios y verificar rechazo de persistencia de correo o teléfono personal. |
+| INV-8 | T-014, T-019, T-022, T-035 | T-071 · INV-8; reutiliza R-07-CA01/CA02 | En cada tabla, aceptar una fila simulada con `codigo_demo` `DEMO-` y rechazar ausencia, prefijo inválido, duplicado o `es_demo` sin código. En personas comprobar nombre ficticio. Inspeccionar formularios y verificar rechazo de correo o teléfono personal. |
 
 ## Cierre de la revisión documental
 
 | Punto | Corrección o estado en el plan | Pendientes de cobertura o contradicciones externas |
 | --- | --- | --- |
 | Fuentes (T-021) | `autor`, `seccion`, `fecha_dato` y `fecha_tipo` desconocidos se conservan como `NULL`. La comprobación de R-06-CA01 e INV-4 coteja base e interfaz. | Comprobaciones del producto pendientes de ejecución. |
-| Motor (T-005, T-019 y BLQ-01) | La documentación oficial confirma la aplicación de `CHECK` en MariaDB 10.4 con la opción activa. Los casos de cero, una y varias referencias se verifican en el motor y la sesión autorizados. | MySQL sigue siendo el motor exigido y BLQ-01 sigue pendiente de decisión. `design.md` §3.2 («exactamente un sujeto»), §3.3.1 y §11 decisión 4 mantienen la afirmación incorrecta sobre MariaDB; §13.1 arrastra esa advertencia. La discrepancia afecta al respaldo de base descrito en §3.3.6; §§1.2 y 12 mantienen la decisión de motor pendiente. [Notas oficiales de MariaDB 10.2](https://mariadb.com/docs/release-notes/community-server/old-releases/10.2/what-is-mariadb-102) · [Configuración del servidor](https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables#check_constraint_checks). |
+| Motor y código DEMO (T-005, T-019 y BLQ-01) | MySQL Server es el motor definido; T-005 provisionará y verificará la conexión efectiva. T-019 comprobará `CHECK` y `codigo_demo` en todas las tablas persistentes, sin tratar `es_demo` como identificador suficiente. | BLQ-01 sigue pendiente solo hasta la provisión/verificación de MySQL; no hay decisión alternativa abierta. Las pruebas de integridad y códigos requieren ejecución sobre el esquema en MySQL. |
 | C4 (R-12-CA06) | T-041 y T-042 siguen `design.md` §§5.1, 6.3, 7.2.3 y 9.4 actualizados: rechazo de todo el lote y evidencia restringida, separada de los registros operativos. La matriz contempla enmascaramiento, aislamiento e idempotencia. | La contradicción de aceptación parcial ya fue corregida en el diseño. Queda comprobar el comportamiento del producto. |
 | R-03-CA03 | La comprobación exige «sin evidencia suficiente» con causa para una celda con solo propuesta pendiente pertinente. | `design.md` §4.4 considera ese caso y §3.2 solo define la asociación con afirmaciones persistidas. Falta definir la asociación de la propuesta pendiente a una celda para cerrar ese caso. |
 | R-05-CA02, R-14-CA01, R-14-CA06 y R-15-CA08 (C6) | T-060 y T-052 prevén comprobar confianza, fuentes, versiones y paridad entre proveedores. | `design.md` §5.3 usa `estado_e` y referencias de evaluación, mientras R-05-CA02 requiere `estado_evidencia` y evaluación por afirmación. El esquema de entrada omite `fuente_id` que sí aparece en el ejemplo. Falta precisar cómo se representa la versión de cargo/canal. Los ejemplos de §§5.2–5.3 aún muestran IDs `OP-...` frente al UUID de §5.0. |

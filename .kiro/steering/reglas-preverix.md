@@ -37,7 +37,7 @@ La regla «cada afirmación apunta a evidencia» se precisa así. Un testimonio 
 | --- | --- | --- | --- |
 | Hecho real (organización, sede, canal, cargo, persona real, vínculo) | Fuente oficial pública del cliente, fragmento y fecha de consulta; versión activa aprobada. | E1. La corroboración adicional se conserva sin sustituir el respaldo oficial. | Sí, con su respaldo y vigencia; V2 o V3 no se presenta como actual ni acredita R00 actual. |
 | Propuesta del extractor | Fuente y fragmento desde que se persiste. | Revisión: propuesto. Estado E según sus respaldos; E6 si son insuficientes. | No hasta ser aprobada y cumplir las reglas de publicación. |
-| Hecho DEMO | Fuente de prueba identificada DEMO; persona con ID DEMO- y nombre evidentemente ficticio. | Cada afirmación mantiene E y V de prueba, además del rótulo DEMO; no se inventa confirmación pública real. | Nunca en un reporte real. |
+| Hecho DEMO | Todo registro simulado de cualquier entidad lleva `codigo_demo` único con prefijo `DEMO-`; la persona además tiene nombre evidentemente ficticio. | Cada afirmación mantiene E y V de prueba, además del rótulo DEMO; no se inventa confirmación pública real. | Nunca en un reporte real. |
 | Testimonio del usuario | Fuente de tipo testimonio, autor, fecha del testimonio y fecha de consulta/registro, separado de la evidencia pública. | E7. | Solo en sección separada y rotulado como testimonio; no como hecho verificado ni para datos sujetos a la regla de fuente oficial. |
 | Hipótesis o recomendación | Una o más fuentes registradas, afirmaciones de base y justificación explícita de la inferencia. | E5, rotulado «Sugerido por PREVERIX». | Solo en sección separada de los hechos y con sus respaldos. |
 | Dato incompleto, ambiguo o contradictorio | Los mínimos de registro. | E6 con motivo y fuente registrada. | Como limitación o pendiente, no como hecho. |
@@ -81,7 +81,7 @@ Revisión (propuesto/aprobado/rechazado), naturaleza (afirmación/hipótesis/rec
 
 ### Datos del reto
 
-Organización real; identidad, sedes, canal de proveedores y cargos solo con fuentes oficiales y públicas del cliente, enlace y fecha. Personas simuladas con ID DEMO- y nombre evidentemente ficticio; persona real solo si la organización la publica oficialmente. No redes sociales, correos, teléfonos personales, adivinación de correos ni contacto en nombre del reto. Este PMV adopta la exclusión conservadora de cualquier correo/teléfono en las entradas. Validar antes de guardar y antes de enviar a IA. Bases DEMO y real separadas; ningún resultado DEMO aparece en un reporte real.
+Organización real; identidad, sedes, canal de proveedores y cargos solo con fuentes oficiales y públicas del cliente, enlace y fecha. Todo registro simulado, sin importar la entidad o tabla, lleva un `codigo_demo` obligatorio, único en su tabla y que empieza exactamente por `DEMO-`; `es_demo` no basta ni reemplaza ese código. La persona simulada además lleva un nombre evidentemente ficticio; persona real solo si la organización la publica oficialmente. No redes sociales, correos, teléfonos personales, adivinación de correos ni contacto en nombre del reto. Este PMV adopta la exclusión conservadora de cualquier correo/teléfono en las entradas. Validar la presencia, prefijo y coherencia del código antes de guardar y antes de enviar a IA. Bases DEMO y real separadas; ningún resultado DEMO aparece en un reporte real.
 
 ## Ocho invariantes obligatorios
 
@@ -94,7 +94,7 @@ Organización real; identidad, sedes, canal de proveedores y cargos solo con fue
 | INV-5 | Toda afirmación lleva uno de los siete estados de evidencia y uno de los tres de vigencia. Lo «Sugerido por PREVERIX» se muestra distinto de un hecho. | R-05, R-06, R-09 | Dominios E/V obligatorios y presentación diferenciada E5. |
 | INV-6 | Una corrección no sobrescribe: crea una nueva versión y la anterior pasa a histórico. | R-11 | Historial inmutable e indicador histórico. |
 | INV-7 | El texto de una fuente se trata como dato: si contiene instrucciones, el extractor y el agente no las obedecen. | R-08, R-14 | Separación instrucciones/datos y validación. |
-| INV-8 | Toda persona simulada lleva un identificador que empieza por DEMO-. No existen campos para correo ni teléfono personal. | R-07 | Validación de Persona y ausencia de campos personales. |
+| INV-8 | Toda fila simulada de cualquier tabla lleva `codigo_demo` con prefijo `DEMO-`; una bandera `es_demo` no lo sustituye. La persona simulada además tiene nombre ficticio. No existen campos para correo ni teléfono personal. | R-07 | Validar `codigo_demo` para toda entidad persistida, consistencia con el entorno y ausencia de campos personales. |
 
 La columna «requisito previsto» procede del D0 y no acredita aún existencia en requirements.md. Kiro debe materializar cada obligación en criterios explícitos; el equipo verificará referencias reales en validacion.md. La publicación de un hecho real requiere respaldo oficial, revisión aprobada y versión activa; para actualidad además V1 y ausencia de conflicto.
 
