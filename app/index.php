@@ -219,6 +219,7 @@ preverix_page_start($environment, $operator, 'expediente', null, $caseSummary);
 <?php elseif ($operator !== null): ?>
     <?php if ($databaseReady && $active === null): ?>
         <p class="message">Este entorno todavía no tiene una ficha activa. Complete el formulario para crear la primera versión.</p>
+        <p><a class="button-secondary" href="#formulario">Crear expediente</a></p>
     <?php elseif ($databaseReady): ?>
         <section class="panel" aria-labelledby="ficha-activa">
             <h2 id="ficha-activa"><?= preverix_html($active['cliente']) ?></h2>

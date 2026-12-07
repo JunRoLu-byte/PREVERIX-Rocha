@@ -110,6 +110,17 @@ preverix_page_start($environment, $operator, 'detalle', $backUrl, $caseSummary, 
         <p class="message">La ficha cambió desde el enlace de origen. Se muestra el expediente activo; las referencias de evidencia se conservan.</p>
     <?php endif; ?>
     <?php $subject = $data['subject']; ?>
+    <?php
+    $attributePanels = [];
+    $activeAttribute = null;
+    foreach ($data['groups'] as $attribute => $claims) {
+        $attributePanels[$attribute] = 'detail-attribute-' . count($attributePanels);
+        if ($activeAttribute === null
+            || ($request['afirmacion'] !== null && isset($claims[$request['afirmacion']]))) {
+            $activeAttribute = $attribute;
+        }
+    }
+    ?>
     <div class="detail-layout">
     <aside class="panel detail-subject" aria-labelledby="subject-title">
         <span class="eyebrow">Sujeto seleccionado · <?= preverix_html(PREVERIX_SUBJECTS[$request['tipo']]) ?></span>
@@ -128,6 +139,24 @@ preverix_page_start($environment, $operator, 'detalle', $backUrl, $caseSummary, 
             <div><dt>Sujeto</dt><dd><?= preverix_html($subject['etiqueta']) ?></dd></div>
         <?php endif; ?>
         </dl>
+        <?php if ($data['groups'] !== []): ?>
+            <nav class="detail-attributes" aria-label="Apartados del sujeto" data-detail-attributes>
+                <h3>Apartados del sujeto <span class="attribute-count"><?= count($data['groups']) ?></span></h3>
+                <p class="attribute-hint">Seleccione un apartado para ordenar sus afirmaciones.</p>
+                <ul>
+                    <?php foreach ($data['groups'] as $attribute => $claims): ?>
+                        <li>
+                            <a href="#<?= preverix_html($attributePanels[$attribute]) ?>"
+                                data-detail-attribute-link
+                                <?= $attribute === $activeAttribute ? 'aria-current="location"' : '' ?>>
+                                <span class="mono"><?= preverix_html($attribute) ?></span>
+                                <span class="attribute-claim-count"><?= count($claims) ?> <?= count($claims) === 1 ? 'afirmación' : 'afirmaciones' ?></span>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </nav>
+        <?php endif; ?>
     </aside>
     <section class="detail-claims" aria-label="Afirmaciones del sujeto">
     <p class="directory-note">El estado de versión y la vigencia (V) son independientes. Una versión histórica sustituida conserva sus evaluaciones y no implica cese. Una versión activa requiere aprobación para presentarse como hecho.</p>
@@ -138,7 +167,8 @@ preverix_page_start($environment, $operator, 'detalle', $backUrl, $caseSummary, 
     <?php endif; ?>
     <?php if ($data['groups'] === []): ?><p class="message">No hay afirmaciones registradas para este sujeto ni sus vínculos.</p><?php endif; ?>
     <?php foreach ($data['groups'] as $attribute => $claims): ?>
-        <section class="detail-attribute" aria-label="<?= preverix_html($attribute) ?>">
+        <section class="detail-attribute" id="<?= preverix_html($attributePanels[$attribute]) ?>"
+            data-detail-attribute aria-label="<?= preverix_html($attribute) ?>">
             <h2><?= preverix_html($attribute) ?></h2>
             <?php foreach ($claims as $claimId => $versions): ?>
                 <section id="afirmacion-<?= preverix_html($claimId) ?>">
@@ -184,17 +214,19 @@ preverix_page_start($environment, $operator, 'detalle', $backUrl, $caseSummary, 
         }
     }
     ?>
-    <aside class="panel detail-sources" aria-labelledby="documentary-sources-title">
+    <aside class="panel detail-sources" aria-labelledby="documentary-sources-title" data-detail-sources
+        data-total-sources="<?= $sourceCount ?>">
         <header class="source-panel-heading">
             <h2 id="documentary-sources-title">Fuentes documentales</h2>
-            <span class="source-count"><?= $sourceCount ?></span>
+            <span class="source-count" data-detail-source-count><?= $sourceCount ?></span>
         </header>
         <?php if ($sourceCount === 0): ?><p class="message">No hay fuentes documentales registradas para estas afirmaciones.</p><?php endif; ?>
+        <?php if ($sourceCount > 0): ?><p class="message" data-detail-empty-sources hidden>No hay fuentes documentales para este apartado.</p><?php endif; ?>
         <?php foreach ($data['groups'] as $attribute => $claims): ?>
             <?php foreach ($claims as $claimId => $versions): ?>
                 <?php foreach ($versions as $version): ?>
                     <?php if ($version['sources'] !== []): ?>
-                        <section class="source-version">
+                        <section class="source-version" data-detail-source-attribute="<?= preverix_html($attributePanels[$attribute]) ?>">
                             <h3><?= preverix_html($attribute) ?> · Afirmación #<?= preverix_html($claimId) ?> · v<?= preverix_html($version['numero_version']) ?></h3>
                             <?php foreach ($version['sources'] as $source): ?>
                                 <article class="detail-source-card">

@@ -96,7 +96,7 @@ La reproducción de carga inicial, alta, validación, segundo cliente, correcci�
 
 Con el mismo servidor y la sesión de operador de P1, abre «Directorio» en la navegación o [P2 DEMO](http://127.0.0.1:8000/directorio.php?entorno=demo). Conserva el entorno al navegar entre pantallas. Solo necesita lectura sobre las tablas del núcleo manual de su propia base.
 
-Combina familia, nivel, evidencia E y vigencia V. Los filtros seleccionan registros; sus otras afirmaciones activas siguen visibles como contexto, con su propio E/V. E y V deben coincidir en la evaluación más reciente de una misma versión activa. Los estados de una persona no se heredan del cargo: se consultan sus afirmaciones y las de sus vínculos. Una persona sin cargo aparece al dejar familia y nivel en «Todas».
+Combina familia, nivel, situación, evidencia E y vigencia V. En «Situación» puedes filtrar cargos sin titular registrado o personas con vínculo pero sin cargo registrado; no se consideran vacantes los cargos sin vínculo ni personas sin ningún vínculo. Los filtros seleccionan registros; sus otras afirmaciones activas siguen visibles como contexto, con su propio E/V. E y V deben coincidir en la evaluación más reciente de una misma versión activa. Los estados de una persona no se heredan del cargo: se consultan sus afirmaciones y las de sus vínculos.
 
 - Para V3, usa [vigencia V2](http://127.0.0.1:8000/directorio.php?entorno=demo&v=V2): aparecen DEMO-CAR-004 sin titular y DEMO-PER-007 sin cargo.
 - Para V5, usa [compras / profesional / E1 / V1](http://127.0.0.1:8000/directorio.php?entorno=demo&familia=compras_bienes&nivel=profesional&e=E1&v=V1): DEMO-AFI-006 y DEMO-AFI-014 se ven juntas con etiquetas y estilos distintos.

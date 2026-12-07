@@ -12,6 +12,10 @@ const PREVERIX_DIRECTORY_FAMILIES = [
 const PREVERIX_DIRECTORY_LEVELS = [
     'gerencia' => 'Gerencia', 'jefatura' => 'Jefatura', 'profesional' => 'Profesional',
 ];
+const PREVERIX_DIRECTORY_ASSIGNMENT = [
+    'cargo_sin_titular' => 'Cargo sin titular',
+    'persona_sin_cargo' => 'Persona sin cargo',
+];
 const PREVERIX_DIRECTORY_E = [
     'E1' => 'Confirmado por el cliente', 'E2' => 'Declarado por el profesional',
     'E3' => 'Corroborado por fuentes independientes', 'E4' => 'Reportado por tercero',
@@ -26,7 +30,8 @@ function preverix_directory_filters(array $input): array
 {
     $filters = [];
     foreach (['familia' => PREVERIX_DIRECTORY_FAMILIES, 'nivel' => PREVERIX_DIRECTORY_LEVELS,
-        'e' => PREVERIX_DIRECTORY_E, 'v' => PREVERIX_DIRECTORY_V] as $name => $allowed) {
+        'situacion' => PREVERIX_DIRECTORY_ASSIGNMENT, 'e' => PREVERIX_DIRECTORY_E,
+        'v' => PREVERIX_DIRECTORY_V] as $name => $allowed) {
         $value = $input[$name] ?? '';
         if (!is_string($value) || ($value !== '' && !array_key_exists($value, $allowed))) {
             throw new InvalidArgumentException("Filtro $name inválido. No se aplicó la solicitud; se conserva la vista anterior.");
@@ -141,6 +146,20 @@ function preverix_directory_matches(array $record, array $filters, string $type,
     $links = $record['links'];
     if ($type === 'cargo' && !$classificationMatches($record)) {
         return false;
+    }
+    if ($filters['situacion'] === 'cargo_sin_titular'
+        && ($type !== 'cargo' || $record['links'] !== [])) {
+        return false;
+    }
+    if ($filters['situacion'] === 'persona_sin_cargo') {
+        if ($type !== 'persona' || $record['links'] === []) {
+            return false;
+        }
+        foreach ($record['links'] as $link) {
+            if ($link['cargo_id'] !== null) {
+                return false;
+            }
+        }
     }
     if ($type === 'persona' && ($filters['familia'] !== '' || $filters['nivel'] !== '')) {
         // Both classification filters must match the same linked cargo.

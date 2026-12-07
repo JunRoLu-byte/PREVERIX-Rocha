@@ -78,9 +78,10 @@ foreach ([['tipo' => 'invalido'], ['tipo' => ['cargo']], ['id' => ['3']], ['id' 
     ['version' => $old['id']], ['evaluacion' => '1'], ['afirmacion' => []], ['ficha_version' => []]] as $change) {
     check(rejected(static fn () => preverix_detail_request(array_replace(['tipo' => 'cargo', 'id' => '3'], $change))), 'solicitud inválida rechazada: ' . key($change));
 }
-$filters = preverix_directory_filters(['familia' => 'compras_bienes', 'nivel' => 'profesional', 'e' => 'E1', 'v' => 'V1']);
+$filters = preverix_directory_filters(['familia' => 'compras_bienes', 'nivel' => 'profesional',
+    'situacion' => 'cargo_sin_titular', 'e' => 'E1', 'v' => 'V1']);
 parse_str((string) parse_url(preverix_detail_back_url('demo', $case, $filters), PHP_URL_QUERY), $back);
-check($back === array_merge(['entorno' => 'demo', 'expediente' => '1'], $filters), 'regreso conserva expediente, entorno y cuatro filtros');
+check($back === array_merge(['entorno' => 'demo', 'expediente' => '1'], $filters), 'regreso conserva expediente, entorno y cinco filtros');
 foreach (['javascript:alert(1)', 'data:text/html,test', 'ftp://example.com/file', '//example.com', '<script>'] as $url) {
     check(!preverix_detail_http_url($url), 'referencia no HTTP(S) sin enlace: ' . $url);
 }

@@ -43,6 +43,15 @@ $cargo4 = array_values(array_filter($v2Cargos, static fn (array $r): bool => $r[
 $person7 = array_values(array_filter($v2People, static fn (array $r): bool => $r['codigo_demo'] === 'DEMO-PER-007'));
 check(count($cargo4) === 1 && $cargo4[0]['links'] === [], 'V3: DEMO-CAR-004 sin titular, visible con V2');
 check(count($person7) === 1 && $person7[0]['links'][0]['cargo_id'] === null, 'V3: DEMO-PER-007 sin cargo, visible con V2');
+$unassignedCargo = $select('cargo', ['situacion' => 'cargo_sin_titular']);
+$unassignedPeople = $select('persona', ['situacion' => 'persona_sin_cargo']);
+check(in_array('DEMO-CAR-004', array_column($unassignedCargo, 'codigo_demo'), true)
+    && count(array_filter($unassignedCargo, static fn (array $r): bool => $r['links'] !== [])) === 0,
+    'situación: cargos sin titular registrado');
+check(in_array('DEMO-PER-007', array_column($unassignedPeople, 'codigo_demo'), true)
+    && count(array_filter($unassignedPeople, static fn (array $r): bool => $r['links'] === []
+        || count(array_filter($r['links'], static fn (array $link): bool => $link['cargo_id'] !== null)) > 0)) === 0,
+    'situación: personas con vínculo pero sin cargo registrado');
 $v5 = $select('cargo', ['familia' => 'compras_bienes', 'nivel' => 'profesional', 'e' => 'E1', 'v' => 'V1']);
 check(count($v5) === 1 && $v5[0]['codigo_demo'] === 'DEMO-CAR-003', 'cuatro filtros combinados');
 $states = array_column($v5[0]['evidence'], 'estado_e', 'codigo_demo');
@@ -52,7 +61,8 @@ check($select('cargo', ['e' => 'E1', 'v' => 'V2']) === [], 'E1/V2 no mezcla eval
 check($select('cargo', ['e' => 'E6', 'v' => 'V3']) === [], 'E6/V3 no mezcla evaluaciones de un mismo cargo');
 check(!in_array('DEMO-CAR-003', array_column($select('cargo', ['e' => 'E4', 'v' => 'V2']), 'codigo_demo'), true), 'la versión histórica E4/V2 de DEMO-AFI-006 no filtra el cargo');
 check(count($select('persona', ['familia' => 'usuario_tecnico', 'nivel' => 'jefatura', 'e' => 'E4', 'v' => 'V1'])) === 1, 'clasificación de persona por el mismo cargo vinculado');
-foreach (['familia' => 'otra', 'nivel' => ['gerencia'], 'e' => "E1' OR 1=1 --", 'v' => 'V9'] as $field => $value) {
+foreach (['familia' => 'otra', 'nivel' => ['gerencia'], 'situacion' => 'sin_cargo',
+    'e' => "E1' OR 1=1 --", 'v' => 'V9'] as $field => $value) {
     check(rejected(static fn () => preverix_directory_filters([$field => $value])), "rechazo PHP del filtro $field inválido");
 }
 check(rejected(static fn () => preverix_directory_context($pdo, 'demo', '999999')), 'rechazo de expediente ajeno o inexistente');
