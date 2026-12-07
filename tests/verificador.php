@@ -24,4 +24,8 @@ $r=preverix_verificar($encode([$c,$c]),'Vacante: Comprador.',$source);
 check(count($r['aceptadas'])===1 && $r['descartadas'][0]['regla']==='VR-7','duplicados en lote');
 $r=preverix_verificar($encode([$c]),'Vacante: Comprador.',$source,[preverix_vr7_idempotencia($c,'3')]);
 check(count($r['aceptadas'])===0 && $r['descartadas'][0]['regla']==='VR-7','duplicado de ingesta anterior');
+$fn1=['sujeto_tipo'=>'cargo','sujeto'=>'Comprador','atributo'=>'funcion','valor'=>'evaluar proveedores','texto_literal'=>'Funciones: evaluar proveedores.','idioma'=>'es','traduccion_es'=>null,'es_inferencia'=>false,'es_vacante'=>true];
+$fn2=$fn1;$fn2['sujeto']='comprador';$fn2['valor']='Evaluar proveedores.';
+$r=preverix_verificar($encode([$fn1,$fn2]),'Funciones: evaluar proveedores.',$source);
+check(count($r['aceptadas'])===1 && $r['descartadas'][0]['regla']==='VR-7','duplicado VR-7 insensible a mayúsculas y puntuación final');
 echo "$checks comprobaciones offline correctas.\n";

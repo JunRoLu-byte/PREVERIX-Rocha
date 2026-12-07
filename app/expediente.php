@@ -204,3 +204,51 @@ function preverix_case_save(PDO $pdo, string $environment, array $form): array
         throw $exception;
     }
 }
+
+function preverix_case_details(array $version): void
+{
+    $fields = [
+        'cliente' => 'Cliente', 'pais' => 'País', 'oferta' => 'Oferta', 'ruta' => 'Ruta',
+        'objetivo' => 'Objetivo', 'idiomas' => 'Idiomas',
+    ];
+    ?>
+    <dl class="facts">
+        <?php foreach ($fields as $field => $label): ?>
+            <div class="<?= in_array($field, ['oferta', 'objetivo'], true) ? 'wide' : '' ?>">
+                <dt><?= $label ?></dt><dd><?= preverix_html($version[$field]) ?></dd>
+            </div>
+        <?php endforeach; ?>
+    </dl>
+    <h3>Decisiones del expediente</h3>
+    <dl class="facts decisions">
+        <div><dt>1. Profundidad</dt><dd><?= preverix_html($version['decision_1_profundidad']) ?></dd></div>
+        <?php foreach (PREVERIX_CASE_BOOLEAN_FIELDS as $field => $label): ?>
+            <div><dt><?= $label ?></dt><dd><?= $version[$field] ? 'Sí' : 'No' ?></dd></div>
+        <?php endforeach; ?>
+    </dl>
+    <dl class="version-meta">
+        <div><dt>Autor</dt><dd><?= preverix_html($version['autor']) ?></dd></div>
+        <div><dt>Fecha (UTC)</dt><dd><?= preverix_html($version['fecha_creacion']) ?></dd></div>
+        <div><dt>Motivo</dt><dd><?= preverix_html($version['motivo']) ?></dd></div>
+    </dl>
+    <?php
+}
+
+function preverix_case_input(string $field, array $form, array $errors): void
+{
+    [$label, $limit] = PREVERIX_CASE_FIELDS[$field];
+    $multiline = in_array($field, ['oferta', 'objetivo', 'motivo'], true);
+    $value = preverix_html($form[$field] ?? '');
+    $invalid = isset($errors[$field]) ? 'aria-invalid="true"' : '';
+    ?>
+    <label class="<?= $multiline ? 'wide' : '' ?>"><?= $label ?><?= $field === 'idiomas' ? ' (opcional)' : '' ?>
+        <?php if ($multiline): ?>
+            <textarea name="<?= $field ?>" rows="3" maxlength="<?= $limit ?>" required <?= $invalid ?>><?= $value ?></textarea>
+        <?php else: ?>
+            <input name="<?= $field ?>" value="<?= $value ?>" maxlength="<?= $limit ?>"
+                <?= $field === 'idiomas' ? '' : 'required' ?> <?= $invalid ?>
+                <?= $field === 'cliente' && ($form['expediente_id'] ?? '') !== '' ? 'readonly' : '' ?>>
+        <?php endif; ?>
+    </label>
+    <?php
+}

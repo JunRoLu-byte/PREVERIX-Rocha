@@ -180,11 +180,47 @@ preverix_page_start($environment, $operator, 'directorio', null, $caseSummary, $
             <?php endif; ?>
         </ul>
     </div>
-    <aside class="directory-guidance" aria-label="Cómo interpretar el directorio">
+    <details class="directory-guidance" aria-label="Cómo interpretar el directorio">
+        <summary>Cómo interpretar el directorio</summary>
         <p>Los filtros se combinan por intersección. E y V deben coincidir en la misma evaluación más reciente de una versión activa del registro o de su vínculo. Familia y nivel de una persona se toman de un mismo cargo vinculado.</p>
         <p>«Cargo sin titular» indica que no hay un vínculo con titular registrado; no confirma una vacante. «Persona sin cargo» requiere un vínculo sin cargo registrado. La jerarquía no acredita pertinencia ni autoridad de compra; los respaldos y el contexto se conservan para P3.</p>
-    </aside>
-    <?php if ($cargos === [] && $people === []): ?>
+    </details>
+    <?php
+    $contexto = $data['contexto'] ?? [];
+    $activeTab = 'tab-cargos';
+    if ($filters['situacion'] === 'persona_sin_cargo' || ($cargos === [] && $people !== [] && $filters['situacion'] !== 'cargo_sin_titular')) {
+        $activeTab = 'tab-personas';
+    } elseif ($visibleCount === 0 && $contexto !== []) {
+        $activeTab = 'tab-org';
+    }
+    ?>
+    <div class="directory-tabs" role="tablist" aria-label="Secciones del directorio" data-directory-tabs>
+        <?php if ($filters['situacion'] !== 'persona_sin_cargo'): ?>
+            <button type="button" role="tab" class="directory-tab<?= $activeTab === 'tab-cargos' ? ' is-active' : '' ?>"
+                aria-selected="<?= $activeTab === 'tab-cargos' ? 'true' : 'false' ?>"
+                aria-controls="tab-cargos" data-dir-tab="tab-cargos">
+                <?= $filters['situacion'] === 'cargo_sin_titular' ? 'Cargos sin titular' : 'Cargos por familia y nivel' ?>
+                <span class="directory-tab-count tabular-nums">(<?= count($cargos) ?>)</span>
+            </button>
+        <?php endif; ?>
+        <?php if ($filters['situacion'] !== 'cargo_sin_titular'): ?>
+            <button type="button" role="tab" class="directory-tab<?= $activeTab === 'tab-personas' ? ' is-active' : '' ?>"
+                aria-selected="<?= $activeTab === 'tab-personas' ? 'true' : 'false' ?>"
+                aria-controls="tab-personas" data-dir-tab="tab-personas">
+                <?= $filters['situacion'] === 'persona_sin_cargo' ? 'Personas sin cargo' : 'Personas' ?>
+                <span class="directory-tab-count tabular-nums">(<?= count($people) ?>)</span>
+            </button>
+        <?php endif; ?>
+        <?php if ($contexto !== []): ?>
+            <button type="button" role="tab" class="directory-tab<?= $activeTab === 'tab-org' ? ' is-active' : '' ?>"
+                aria-selected="<?= $activeTab === 'tab-org' ? 'true' : 'false' ?>"
+                aria-controls="tab-org" data-dir-tab="tab-org">
+                Organización y unidades
+                <span class="directory-tab-count tabular-nums">(<?= count($contexto) ?>)</span>
+            </button>
+        <?php endif; ?>
+    </div>
+    <?php if ($cargos === [] && $people === [] && $contexto === []): ?>
         <div class="empty-state">
             <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
             <h2>No hay coincidencias</h2>
@@ -192,11 +228,17 @@ preverix_page_start($environment, $operator, 'directorio', null, $caseSummary, $
             <a class="button-secondary" href="directorio.php?entorno=<?= preverix_html($environment) ?>&amp;expediente=<?= preverix_html($case['id']) ?>">Restablecer filtros</a>
         </div>
     <?php endif; ?>
-    <?php if ($visibleCount > 0): ?>
     <?php if ($filters['situacion'] !== 'persona_sin_cargo'): ?>
-    <section aria-labelledby="directory-cargos">
-        <h2 id="directory-cargos"><?= $filters['situacion'] === 'cargo_sin_titular' ? 'Cargos sin titular' : 'Cargos por familia y nivel' ?></h2>
-        <?php if ($cargos === []): ?><p>No hay cargos que coincidan con los filtros aplicados.</p><?php endif; ?>
+    <section id="tab-cargos" role="tabpanel" class="dir-panel" aria-labelledby="directory-cargos"<?= $activeTab === 'tab-cargos' ? '' : ' hidden' ?>>
+        <h2 id="directory-cargos" class="sr-only"><?= $filters['situacion'] === 'cargo_sin_titular' ? 'Cargos sin titular' : 'Cargos por familia y nivel' ?></h2>
+        <?php if ($cargos === []): ?>
+            <div class="empty-state">
+                <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
+                <h2>No hay cargos que coincidan</h2>
+                <p>No hay cargos que coincidan con los filtros aplicados.</p>
+                <a class="button-secondary" href="directorio.php?entorno=<?= preverix_html($environment) ?>&amp;expediente=<?= preverix_html($case['id']) ?>">Restablecer filtros</a>
+            </div>
+        <?php endif; ?>
         <?php if ($cargos !== []): ?>
             <div class="directory-table-wrap">
                 <table class="directory-table" aria-label="Cargos clasificados por familia y nivel">
@@ -234,9 +276,16 @@ preverix_page_start($environment, $operator, 'directorio', null, $caseSummary, $
     </section>
     <?php endif; ?>
     <?php if ($filters['situacion'] !== 'cargo_sin_titular'): ?>
-    <section aria-labelledby="directory-personas">
-        <h2 id="directory-personas"><?= $filters['situacion'] === 'persona_sin_cargo' ? 'Personas sin cargo' : 'Personas' ?></h2>
-        <?php if ($people === []): ?><p>No hay personas que coincidan con los filtros aplicados.</p><?php endif; ?>
+    <section id="tab-personas" role="tabpanel" class="dir-panel" aria-labelledby="directory-personas"<?= $activeTab === 'tab-personas' ? '' : ' hidden' ?>>
+        <h2 id="directory-personas" class="sr-only"><?= $filters['situacion'] === 'persona_sin_cargo' ? 'Personas sin cargo' : 'Personas' ?></h2>
+        <?php if ($people === []): ?>
+            <div class="empty-state">
+                <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
+                <h2>No hay personas que coincidan</h2>
+                <p>No hay personas que coincidan con los filtros aplicados.</p>
+                <a class="button-secondary" href="directorio.php?entorno=<?= preverix_html($environment) ?>&amp;expediente=<?= preverix_html($case['id']) ?>">Restablecer filtros</a>
+            </div>
+        <?php endif; ?>
         <?php if ($people !== []): ?>
             <div class="directory-table-wrap">
                 <table class="directory-table" aria-label="Personas del expediente">
@@ -255,11 +304,40 @@ preverix_page_start($environment, $operator, 'directorio', null, $caseSummary, $
         <?php endif; ?>
     </section>
     <?php endif; ?>
-    <?php endif; ?>
 <?php endif; ?>
 <?php if (!empty($data['contexto'])): ?>
-<section class="panel"><h2>Organización y unidades</h2><p>Contexto del expediente, independiente de los filtros de cargos y personas.</p>
-<?php foreach ($data['contexto'] as $context): ?><article class="d4-claim"><strong><?= preverix_html($context['sujeto'].' · '.$context['atributo']) ?></strong><p><?= preverix_html($context['valor']) ?></p><span class="badge"><?= preverix_html($context['estado_e'].' / '.$context['vigencia_v']) ?></span><details><summary>Ver respaldo</summary><blockquote><?= preverix_html($context['fragmento']) ?></blockquote><p><?= preverix_html(($context['fuente_codigo']??'Fuente oficial').' · '.$context['url_o_documento']) ?></p><p>Fecha del dato: <?= preverix_html($context['fecha_dato']??'Sin fecha') ?></p></details></article><?php endforeach; ?>
+<section id="tab-org" role="tabpanel" class="dir-panel" aria-labelledby="directory-org"<?= ($activeTab ?? '') === 'tab-org' ? '' : ' hidden' ?>>
+    <h2 id="directory-org" class="sr-only">Organización y unidades</h2>
+    <p class="directory-note">Contexto del expediente, independiente de los filtros de cargos y personas.</p>
+    <div class="directory-table-wrap">
+        <table class="directory-table directory-org-table" aria-label="Organización y unidades del expediente">
+            <thead><tr>
+                <th scope="col">Entidad o unidad</th>
+                <th scope="col">Atributo</th>
+                <th scope="col">Valor observado</th>
+                <th scope="col">Evidencia y vigencia</th>
+                <th scope="col">Respaldo</th>
+            </tr></thead>
+            <tbody>
+                <?php foreach ($data['contexto'] as $context): ?>
+                <tr class="directory-record">
+                    <td data-label="Entidad o unidad"><strong><?= preverix_html($context['sujeto']) ?></strong></td>
+                    <td data-label="Atributo"><span class="mono"><?= preverix_html($context['atributo']) ?></span></td>
+                    <td data-label="Valor observado"><?= preverix_html($context['valor']) ?></td>
+                    <td data-label="Evidencia y vigencia"><span class="badge"><?= preverix_html($context['estado_e'].' / '.$context['vigencia_v']) ?></span></td>
+                    <td data-label="Respaldo">
+                        <details class="directory-related-links">
+                            <summary>Ver respaldo</summary>
+                            <blockquote><?= preverix_html($context['fragmento']) ?></blockquote>
+                            <p><?= preverix_html(($context['fuente_codigo']??'Fuente oficial').' · '.$context['url_o_documento']) ?></p>
+                            <p>Fecha del dato: <?= preverix_html($context['fecha_dato']??'Sin fecha') ?></p>
+                        </details>
+                    </td>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
 </section>
 <?php endif; ?>
 <?php
@@ -358,17 +436,15 @@ function preverix_directory_record(array $record, string $type, array $data, str
             <?php if ($evidenceItems === []): ?><span class="badge">Sin vigencia registrada</span><?php endif; ?>
             <?php foreach ($evidenceItems as $item):
                 $validity = $item['vigencia_v'];
+                $isStale = in_array($validity, ['V2', 'V3'], true);
                 ?>
                 <div class="directory-status-item">
                     <span class="directory-status-attribute"><?= preverix_html($item['atributo']) ?></span>
                     <div class="badges">
-                        <span class="badge<?= $validity === 'V1' ? ' vigency-v1' : (in_array($validity, ['V2', 'V3'], true) ? ' vigency-' . strtolower($validity) : '') ?>">
+                        <span class="badge<?= $validity === 'V1' ? ' vigency-v1' : ($isStale ? ' vigency-' . strtolower($validity) : '') ?>"<?= $isStale ? ' title="No acredita actualidad ni R00 actual."' : '' ?>>
                             <?= preverix_html($validity === null ? 'Sin vigencia' : $validity . ' · ' . PREVERIX_DIRECTORY_V[$validity]) ?>
                         </span>
                     </div>
-                    <?php if (in_array($validity, ['V2', 'V3'], true)): ?>
-                        <p class="vigency-warning">No acredita actualidad ni R00 actual.</p>
-                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </td>
@@ -378,7 +454,7 @@ function preverix_directory_record(array $record, string $type, array $data, str
                 $claimContext = preverix_directory_detail_context($environment, $case, $type, $id, $filters, [
                     'afirmacion' => $item['id'], 'version' => $item['version_id'], 'evaluacion' => $item['evaluacion_id'],
                 ]); ?>
-                <?php preverix_directory_p3($claimContext, 'Ver afirmación #' . $item['id'] . ' en P3'); ?>
+                <?php preverix_directory_p3($claimContext, 'Afirmación #' . $item['id'] . ' (P3)'); ?>
             <?php endforeach; ?>
         </td>
     </tr>
@@ -396,17 +472,17 @@ function preverix_directory_evidence(array $item): void
             <span class="badge evidence-label <?= $style ?><?= $item['estado_e'] === null ? '' : ' evidence-e' . substr($item['estado_e'], 1) ?>">
                 <?= preverix_html($item['estado_e'] === null ? 'Sin evaluación' : $item['estado_e'] . ' · ' . PREVERIX_DIRECTORY_E[$item['estado_e']]) ?>
             </span>
+            <?php foreach (['codigo_demo', 'version_demo', 'evaluacion_demo'] as $code) { preverix_demo_label($item[$code]); } ?>
         </div>
         <p class="evidence-value"><?= preverix_html($item['valor']) ?></p>
-        <?php if ($item['idioma'] !== null): ?>
-            <p>Idioma del título: <?= preverix_html($item['idioma']) ?> · Traducción: <?= preverix_html($item['traduccion_es'] ?? 'No registrada') ?></p>
-        <?php endif; ?>
-        <?php foreach (['codigo_demo', 'version_demo', 'evaluacion_demo'] as $code) { preverix_demo_label($item[$code]); } ?>
-        <?php if ($item['evaluacion_id'] !== null): ?>
-            <p>Evaluación: <?= preverix_html($item['fecha_evaluacion']) ?> · <?= preverix_html($item['causa']) ?></p>
-        <?php endif; ?>
         <details>
-            <summary>Respaldos y fragmento</summary>
+            <summary>Respaldos y detalles</summary>
+            <?php if ($item['idioma'] !== null): ?>
+                <p>Idioma del título: <?= preverix_html($item['idioma']) ?> · Traducción: <?= preverix_html($item['traduccion_es'] ?? 'No registrada') ?></p>
+            <?php endif; ?>
+            <?php if ($item['evaluacion_id'] !== null): ?>
+                <p>Evaluación: <?= preverix_html($item['fecha_evaluacion']) ?> · <?= preverix_html($item['causa']) ?></p>
+            <?php endif; ?>
             <blockquote><?= preverix_html($item['fragmento']) ?></blockquote>
             <?php foreach ($item['sources'] as $source): ?>
                 <div class="directory-source">

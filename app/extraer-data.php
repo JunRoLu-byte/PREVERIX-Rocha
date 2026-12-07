@@ -39,7 +39,7 @@ function preverix_d4_source_save(PDO $pdo,string $environment,string $caseId,arr
 
 function preverix_d4_prompt_save(string $body, string $operator): string
 {
-    if (trim($body) === '' || mb_strlen($body) > 6000) { throw new InvalidArgumentException('Escriba un prompt de entre 1 y 6000 caracteres.'); }
+    if (trim($body) === '' || mb_strlen($body, 'UTF-8') > 6000) { throw new InvalidArgumentException('Escriba un prompt de entre 1 y 6000 caracteres.'); }
     $directory = dirname(__DIR__) . '/prompts';
     if (!is_dir($directory)) { mkdir($directory, 0770, true); }
     for ($n = 1; $n <= 10000; $n++) {
@@ -82,7 +82,7 @@ function preverix_d4_extract(PDO $pdo, string $environment, string $caseId, arra
     $version = $input['prompt_version'] ?? '';
     if (!is_string($version)) { throw new InvalidArgumentException('Versión inválida.'); }
     $prompt = preverix_llm_prompt($version);
-    if (mb_strlen($prompt . $text) > 8000) { throw new InvalidArgumentException('El prompt y el texto juntos superan 8000 caracteres. Reduzca el contexto sin cortar hechos.'); }
+    if (mb_strlen($prompt . $text, 'UTF-8') > 8000) { throw new InvalidArgumentException('El prompt y el texto juntos superan 8000 caracteres. Reduzca el contexto sin cortar hechos.'); }
     $settings = preverix_llm_settings();
     $providerOrder = preverix_llm_provider_order($settings);
     if ($providerOrder === []) {
@@ -98,6 +98,16 @@ function preverix_d4_extract(PDO $pdo, string $environment, string $caseId, arra
         throw new InvalidArgumentException('Esta operación ya fue enviada y no tiene resultado confirmado. No se reenviará al refrescar.');
     }
     // Dos ingestas explícitas del mismo texto son legítimas (E4); un POST reenviado conserva UUID.
+    if (($input['forzar_reextraccion'] ?? '') !== '1') {
+        $duplicateIngestId = preverix_d4_query(
+            $pdo,
+            "SELECT id FROM ingesta WHERE expediente_id=? AND fuente_id=? AND texto_sha256=? AND prompt_sha256=? AND resultado='aceptada' ORDER BY id DESC LIMIT 1",
+            [$caseId, $sourceId, hash('sha256', $text), hash('sha256', $prompt)]
+        )->fetchColumn();
+        if ($duplicateIngestId !== false) {
+            return (int) $duplicateIngestId;
+        }
+    }
     preverix_d4_query($pdo,"INSERT INTO operacion_ia (id,expediente_id,componente,clave_idempotencia,estado,codigo_demo) VALUES (?,?,'C4',?,'iniciada',?)",
         [$operation,$caseId,hash('sha256',$fingerprint . $operation),preverix_d4_code($environment,'OP')]);
     // La clave almacenada incluye UUID para permitir E4; el contenido se valida antes de recuperar.
@@ -131,13 +141,23 @@ function preverix_d4_extract(PDO $pdo, string $environment, string $caseId, arra
     }
 }
 
+function preverix_d4_known_hashes(PDO $pdo, string $sourceId): array
+{
+    $hashes = preverix_d4_query($pdo, 'SELECT LOWER(HEX(huella_identidad)) FROM extraccion_identidad WHERE fuente_id=?', [$sourceId])->fetchAll(PDO::FETCH_COLUMN);
+    $rows = preverix_d4_query($pdo, 'SELECT sujeto_tipo, sujeto, atributo, valor FROM propuesta WHERE fuente_id=?', [$sourceId])->fetchAll();
+    foreach ($rows as $row) {
+        $hashes[] = preverix_vr7_idempotencia($row, $sourceId);
+    }
+    return array_values(array_unique($hashes));
+}
+
 function preverix_d4_store(PDO $pdo,string $environment,string $caseId,array $source,string $operation,string $attempt,string $text,string $version,string $prompt,string $provider,string $model,?string $raw,?array $response,?string $failure,string $operator): int
 {
     $ownsTransaction=!$pdo->inTransaction();
     if ($ownsTransaction) {$pdo->beginTransaction();}
     try {
         preverix_d4_query($pdo,'SELECT id FROM expediente WHERE id=? FOR UPDATE',[$caseId]);
-        $known=preverix_d4_query($pdo,'SELECT LOWER(HEX(huella_identidad)) FROM extraccion_identidad WHERE fuente_id=?',[$source['id']])->fetchAll(PDO::FETCH_COLUMN);
+        $known=preverix_d4_known_hashes($pdo,(string)$source['id']);
         $verification=$response===null ? ['aceptadas'=>[],'descartadas'=>[],'instrucciones_detectadas'=>[]] : preverix_verificar($raw,$text,$source,$known);
         $verification['texto_fuente']=$text;
         preverix_d4_query($pdo,'INSERT INTO ingesta (expediente_id,fuente_id,operacion_id,intento_id,texto_sha256,prompt_version,prompt_sha256,proveedor,modelo,resultado,cantidad_afirmaciones,cantidad_instrucciones,respuesta_json,codigo_demo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -217,8 +237,130 @@ function preverix_d4_resolve(PDO $pdo,string $environment,string $caseId,array $
     return [$c['sujeto_tipo'].'_id'=>preverix_d4_entity($pdo,$environment,$caseId,$c['sujeto_tipo'],$name,$source,$c)];
 }
 
+function preverix_d4_discard_summary(mixed $payload): array
+{
+    $claim = is_string($payload) ? json_decode($payload, true) : $payload;
+    if (!is_array($claim)) {
+        return ['etiqueta' => '', 'valor' => null, 'fragmento' => null];
+    }
+    $clean = static fn(string $key): ?string => isset($claim[$key]) && is_string($claim[$key]) && trim($claim[$key]) !== ''
+        ? trim($claim[$key])
+        : null;
+    $subject = $clean('sujeto');
+    $attribute = $clean('atributo');
+    $label = implode(' · ', array_filter([$subject, $attribute], static fn($v) => $v !== null));
+    return [
+        'etiqueta' => $label,
+        'valor' => $clean('valor'),
+        'fragmento' => $clean('texto_literal'),
+    ];
+}
+
+function preverix_d4_group_proposals(array $items, bool $isPreview = false): array
+{
+    $groups = [];
+    foreach ($items as $index => $item) {
+        $claim = $isPreview ? $item['afirmacion'] : $item;
+        $eval = $item['evaluacion'];
+        $ungroupable = $claim['atributo'] === 'vinculo'
+            || ($eval['e'] === 'E5' && $claim['atributo'] === 'titulo' && $claim['sujeto_tipo'] === 'cargo');
+        $key = $ungroupable
+            ? 'single:' . ($isPreview ? $index : $item['id'])
+            : $claim['sujeto_tipo'] . '|' . preverix_vr_normalizar_identidad((string) $claim['sujeto']) . '|' . $claim['atributo'] . '|' . $eval['e'];
+        if (!isset($groups[$key])) {
+            $groups[$key] = [
+                'sujeto_tipo' => $claim['sujeto_tipo'],
+                'sujeto' => $claim['sujeto'],
+                'atributo' => $claim['atributo'],
+                'evaluacion' => $eval,
+                'items' => [],
+            ];
+        }
+        $groups[$key]['items'][] = $item;
+    }
+    return array_values($groups);
+}
+
+function preverix_d4_group_by_subject(array $items, bool $isPreview = false): array
+{
+    $subjects = [];
+    foreach ($items as $item) {
+        $claim = $isPreview ? $item['afirmacion'] : $item;
+        $subjectKey = $claim['sujeto_tipo'] . '|' . preverix_vr_normalizar_identidad((string) $claim['sujeto']);
+        if (!isset($subjects[$subjectKey])) {
+            $subjects[$subjectKey] = [
+                'sujeto_tipo' => $claim['sujeto_tipo'],
+                'sujeto' => $claim['sujeto'],
+                'atributos' => [],
+                'total' => 0,
+                'pendientes' => 0,
+            ];
+        }
+        $attr = (string) $claim['atributo'];
+        if (!isset($subjects[$subjectKey]['atributos'][$attr])) {
+            $subjects[$subjectKey]['atributos'][$attr] = [
+                'atributo' => $attr,
+                'items' => [],
+            ];
+        }
+        $subjects[$subjectKey]['atributos'][$attr]['items'][] = $item;
+        $subjects[$subjectKey]['total']++;
+        if (!$isPreview && ($item['decision'] ?? '') === 'propuesto') {
+            $subjects[$subjectKey]['pendientes']++;
+        }
+    }
+    foreach ($subjects as &$subjectGroup) {
+        $subjectGroup['atributos'] = array_values($subjectGroup['atributos']);
+    }
+    unset($subjectGroup);
+    return array_values($subjects);
+}
+
+function preverix_d4_single_review_input(array $input, string $id): array
+{
+    $single = $input;
+    unset($single['propuesta_ids']);
+    $single['propuesta_id'] = $id;
+    foreach (['persona_nombre', 'destino_nombre', 'destino_tipo', 'sujeto_documentado', 'bases', 'razonamiento'] as $field) {
+        if (isset($input[$field]) && is_array($input[$field])) {
+            $single[$field] = $input[$field][$id] ?? '';
+        }
+    }
+    return $single;
+}
+
 function preverix_d4_review(PDO $pdo,string $environment,string $caseId,array $input,string $operator): string
 {
+    if (!isset($input['propuesta_id']) && array_key_exists('propuesta_ids', $input)) {
+        $rawIds = is_array($input['propuesta_ids']) ? $input['propuesta_ids'] : [];
+        $ids = [];
+        foreach ($rawIds as $candidate) {
+            $ids[] = preverix_detail_id($candidate, 'propuesta');
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            throw new InvalidArgumentException('Seleccione al menos una propuesta del checklist para revisar.');
+        }
+        if (count($ids) === 1) {
+            return preverix_d4_review($pdo, $environment, $caseId, preverix_d4_single_review_input($input, $ids[0]), $operator);
+        }
+        $ownsTransaction = !$pdo->inTransaction();
+        if ($ownsTransaction) { $pdo->beginTransaction(); }
+        try {
+            $lastMessage = '';
+            foreach ($ids as $singleId) {
+                $lastMessage = preverix_d4_review($pdo, $environment, $caseId, preverix_d4_single_review_input($input, $singleId), $operator);
+            }
+            if ($ownsTransaction) { $pdo->commit(); }
+            $count = count($ids);
+            return ($input['decision'] ?? '') === 'rechazado'
+                ? "$count propuestas rechazadas; se conserva su historial."
+                : "$count afirmaciones incorporadas al directorio. ($lastMessage)";
+        } catch (Throwable $e) {
+            if ($ownsTransaction && $pdo->inTransaction()) { $pdo->rollBack(); }
+            throw $e;
+        }
+    }
     $id=preverix_detail_id($input['propuesta_id']??null,'propuesta');
     $decision=$input['decision']??'';
     if (!in_array($decision,['aprobado','rechazado'],true)) {throw new InvalidArgumentException('Decisión inválida.');}

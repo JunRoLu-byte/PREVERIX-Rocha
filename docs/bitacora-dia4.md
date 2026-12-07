@@ -285,3 +285,34 @@ La selección del proveedor queda registrada por intento, cada envío consume el
 Verificación inicial: sintaxis PHP correcta en `app/llm.php`, `app/extraer-data.php`, `app/extraer.php` y `tests/llm.php`; `tests/llm.php` pasó 42 comprobaciones y `tests/verificador.php` pasó 11. `git diff --check` no detectó errores de whitespace. No se hicieron llamadas reales a Groq o Gemini ni escrituras en base de datos.
 
 Corrección posterior: el `.env` del proyecto sí tenía GROQ_API_KEY y GROQ_MODEL, pero el identificador de modelo de Groq incluye un segmento `namespace/model` y la validación inicial rechazaba `/`. Se permitió un único separador entre segmentos válidos para Groq, manteniendo la validación más estricta para Gemini y rechazando segmentos vacíos o `..`. Se agregaron dos casos de regresión; verificación final: 44 comprobaciones de `tests/llm.php` y 11 de `tests/verificador.php`, lint PHP correcto y `git diff --check` sin errores. Sin llamadas reales a proveedores ni escrituras a la base.
+
+## Proyección ligera de esquema JSON para el respaldo Gemini — 7 de diciembre de 2026
+
+Al revisar los intentos reales registrados en `intento_ia`, se verificó que el intento previo hacia Gemini (`77dfa0c9-cdd5-4976-a5d9-4be095272915`, con `gemini-3.5-flash`) había sido rechazado con `HTTP 400 INVALID_ARGUMENT: The specified schema produces a constraint that has too many states for serving` debido a la combinación de `maxItems: 50` con restricciones `minLength`/`maxLength` (`4000`/`8000`) anidadas dentro de `responseJsonSchema`.
+
+Se incorporó `preverix_llm_gemini_schema()` en `app/llm.php` para proyectar exclusivamente en el payload de Gemini la estructura estricta del contrato (`type`, `required`, `enum`, `additionalProperties: false`, `properties` e `items`), omitiendo `maxItems`, `minLength` y `maxLength`. El archivo `app/extractor-schema.json` permanece intacto: tanto Groq (`response_format.json_schema` con `strict: true`) como la validación soberana de PHP (`preverix_vr1_esquema()` en `app/verificador.php`) aplican íntegramente todas las cotas de cardinalidad y longitud antes de aceptar cualquier lote. Asimismo, se actualizó `GEMINI_MODEL` a `gemini-2.5-flash` en la configuración local `.env` y como valor de referencia en `.env.example`.
+
+Verificación: `php -l` sin errores en `app/llm.php` y `tests/llm.php`; `tests/llm.php` ampliado a **48 comprobaciones** aprobadas (0 llamadas API, 0 escrituras); `tests/verificador.php` (**11/11**) y `tests/pmv-d4.php` (ciclo reversible) aprobados.
+
+## Nueva versión `prompts/extractor_v3.md` y visibilidad de límites en P5 — 7 de diciembre de 2026
+
+En la Ingesta #5 de `preverix_demo` (Texto B con `extractor_v2.md`), el modelo agrupó las tres experiencias de Carla en una sola propuesta en lugar de separarlas en tres afirmaciones atómicas, y en la pantalla P5 podía dispararse el bloqueo preventivo `El prompt y el texto juntos superan 8000 caracteres. Reduzca el contexto sin cortar hechos.` cuando quedaba seleccionada una versión pesada (`extractor_v1.md`, 12 290 caracteres) o textos extensos cercanos al presupuesto.
+
+Se creó `prompts/extractor_v3.md` conservando sin alterar `extractor_v1.md` y `extractor_v2.md`. La v3 incluye el encabezado YAML estándar del proyecto, refuerza explícitamente la separación atómica obligatoria de enumeraciones en `funcion` y `experiencia` («en X, Y y Z» → tres propuestas independientes, cada una con el fragmento literal continuo), e incorpora un ejemplo JSON completo de 3 experiencias separadas + título en inglés con traducción + instrucción incrustada aislada, usando nombres ficticios ajenos a los fixtures A/B/C (`DEMO Elena Salas` / `DEMO Juan Falso`).
+
+Tamaños medidos con `preverix_llm_prompt()` y `mb_strlen(..., 'UTF-8')` (que también se unificó explícitamente en `app/extraer-data.php`):
+- `extractor_v3.md`: **5 098 caracteres** totales (392 caracteres menos que v2), dejando **2 902 caracteres** disponibles para `texto_fuente` bajo el tope estricto de 8 000 caracteres.
+- Suma con fixtures oficiales: `v3 + Texto A` = **5 475**; `v3 + Texto B` = **5 348**; `v3 + Texto C` = **5 414** caracteres.
+- El ejemplo JSON incluido en `extractor_v3.md` se verificó contra `preverix_verificar()`: 4 propuestas aceptadas (1 título E2/V2 + 3 experiencias separadas E2/V2), 0 descartadas y 1 instrucción detectada.
+- En `app/extraer.php`, el selector de prompt muestra ahora la longitud exacta y el margen restante de cada archivo (marcando explícitamente cuando una versión como `extractor_v1.md` supera 8 000 caracteres) y selecciona `extractor_v3.md` por defecto al abrir P5.
+
+## Estabilización de salida estructurada en Groq (`openai/gpt-oss-120b`) y diagnóstico limpio — 7 de diciembre de 2026
+
+Al auditar los intentos `acd8be7d-cdf9-426e-b2a1-b71fd9b2b617` y `a5c22d7c-11ab-44ef-bee4-647a1636efb3` (17:40 UTC; presupuesto en **10 / 20** envíos), se identificó que Groq (`openai/gpt-oss-20b`) rechazó las solicitudes con `HTTP 400 json_validate_failed` (`Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.`) porque seguía recibiendo en `response_format.json_schema.schema` con `strict: true` las cotas `maxItems`/`minLength`/`maxLength` sin fijar `temperature`, `max_completion_tokens` ni `reasoning_effort`, además de que `preverix_llm_redact()` sustituía el identificador técnico `'failed_generation'` por `[VALOR OMITIDO]`.
+
+Se aplicaron las tres mejoras seleccionadas:
+1. **Esquema de transporte unificado y parámetros deterministas en Groq (`app/llm.php`):** `preverix_llm_wire_schema()` proyecta el esquema estructural estricto (`type`, `required`, `enum`, `additionalProperties: false`, `properties`, `items`, sin `maxItems`/`minLength`/`maxLength`) tanto para Groq como para Gemini, mientras `app/extractor-schema.json` y `preverix_vr1_esquema()` conservan todas las cotas estrictas en PHP. `preverix_llm_groq_payload()` fija `temperature: 0`, `max_completion_tokens: 4096` y `reasoning_effort: 'low'` en modelos `openai/gpt-oss-*`.
+2. **Actualización de modelo principal a `openai/gpt-oss-120b`:** verificado como disponible en `/openai/v1/models` de la cuenta Groq (`ctx=131072`, soporte oficial de `strict: true`), se configuró `GROQ_MODEL=openai/gpt-oss-120b` en `.env` local y en `.env.example`.
+3. **Diagnóstico técnico limpio (`app/llm.php`):** se incorporaron `failed_generation`, `response_format`, `json_schema`, `reasoning_effort`, `max_completion_tokens` y `temperature` a la lista blanca de identificadores técnicos en `preverix_llm_redact()`, conservando la omisión total del contenido de `error.failed_generation`.
+
+Verificación: `php -l` correcto; `tests/llm.php` ampliado a **51 comprobaciones** aprobadas (0 llamadas API, 0 escrituras); `tests/verificador.php` (**11/11**) y `tests/pmv-d4.php` aprobados.

@@ -131,7 +131,109 @@ function openTargetedHistory() {
     }
 }
 
+function initializeDirectoryTabs() {
+    const tablist = document.querySelector('[data-directory-tabs]');
+    if (!tablist) {
+        return;
+    }
+
+    const tabs = Array.from(tablist.querySelectorAll('[data-dir-tab]'));
+    const panels = Array.from(document.querySelectorAll('.dir-panel'));
+
+    function activateTab(targetId) {
+        tabs.forEach(function (tab) {
+            const active = tab.getAttribute('data-dir-tab') === targetId;
+            tab.classList.toggle('is-active', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        panels.forEach(function (panel) {
+            panel.hidden = panel.id !== targetId;
+        });
+    }
+
+    tablist.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-dir-tab]');
+        if (!button) {
+            return;
+        }
+        activateTab(button.getAttribute('data-dir-tab'));
+    });
+}
+
+function initializeExtractionChecklist() {
+    const form = document.querySelector('[data-extraction-checklist]');
+    if (!form) {
+        return;
+    }
+
+    const toggleAll = form.querySelector('[data-checklist-toggle-all]');
+    const subjectGroups = Array.from(form.querySelectorAll('[data-subject-group]'));
+    const itemBoxes = Array.from(form.querySelectorAll('input[name="propuesta_ids[]"]'));
+    const countLabel = form.querySelector('[data-checklist-count]');
+    const actionButtons = Array.from(form.querySelectorAll('[data-checklist-action]'));
+
+    function syncState() {
+        const total = itemBoxes.length;
+        const checked = itemBoxes.filter(function (cb) { return cb.checked; }).length;
+        if (countLabel) {
+            countLabel.textContent = checked + ' de ' + total + ' seleccionadas';
+        }
+        if (toggleAll) {
+            toggleAll.checked = total > 0 && checked === total;
+            toggleAll.indeterminate = checked > 0 && checked < total;
+        }
+        subjectGroups.forEach(function (group) {
+            const groupToggle = group.querySelector('[data-checklist-subject]');
+            if (!groupToggle) {
+                return;
+            }
+            const groupItems = Array.from(group.querySelectorAll('input[name="propuesta_ids[]"]'));
+            const groupChecked = groupItems.filter(function (cb) { return cb.checked; }).length;
+            groupToggle.checked = groupItems.length > 0 && groupChecked === groupItems.length;
+            groupToggle.indeterminate = groupChecked > 0 && groupChecked < groupItems.length;
+        });
+        itemBoxes.forEach(function (cb) {
+            const extra = form.querySelector('[data-proposal-extra="' + cb.value + '"]');
+            if (!extra) {
+                return;
+            }
+            extra.hidden = !cb.checked;
+            Array.from(extra.querySelectorAll('input, textarea, select')).forEach(function (field) {
+                field.disabled = !cb.checked;
+            });
+        });
+        actionButtons.forEach(function (btn) {
+            btn.disabled = checked === 0;
+        });
+    }
+
+    if (toggleAll) {
+        toggleAll.addEventListener('change', function () {
+            itemBoxes.forEach(function (cb) { cb.checked = toggleAll.checked; });
+            syncState();
+        });
+    }
+    subjectGroups.forEach(function (group) {
+        const groupToggle = group.querySelector('[data-checklist-subject]');
+        if (!groupToggle) {
+            return;
+        }
+        groupToggle.addEventListener('change', function () {
+            Array.from(group.querySelectorAll('input[name="propuesta_ids[]"]')).forEach(function (cb) {
+                cb.checked = groupToggle.checked;
+            });
+            syncState();
+        });
+    });
+    itemBoxes.forEach(function (cb) {
+        cb.addEventListener('change', syncState);
+    });
+    syncState();
+}
+
 initializeDirectoryFilters();
+initializeDirectoryTabs();
 initializeDetailAttributes();
+initializeExtractionChecklist();
 window.addEventListener('hashchange', openTargetedHistory);
 openTargetedHistory();

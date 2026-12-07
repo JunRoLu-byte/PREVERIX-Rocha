@@ -142,35 +142,6 @@ if ($environment !== null && !preverix_start_session()) {
     }
 }
 
-function preverix_case_details(array $version): void
-{
-    $fields = [
-        'cliente' => 'Cliente', 'pais' => 'País', 'oferta' => 'Oferta', 'ruta' => 'Ruta',
-        'objetivo' => 'Objetivo', 'idiomas' => 'Idiomas',
-    ];
-    ?>
-    <dl class="facts">
-        <?php foreach ($fields as $field => $label): ?>
-            <div class="<?= in_array($field, ['oferta', 'objetivo'], true) ? 'wide' : '' ?>">
-                <dt><?= $label ?></dt><dd><?= preverix_html($version[$field]) ?></dd>
-            </div>
-        <?php endforeach; ?>
-    </dl>
-    <h3>Decisiones del expediente</h3>
-    <dl class="facts decisions">
-        <div><dt>1. Profundidad</dt><dd><?= preverix_html($version['decision_1_profundidad']) ?></dd></div>
-        <?php foreach (PREVERIX_CASE_BOOLEAN_FIELDS as $field => $label): ?>
-            <div><dt><?= $label ?></dt><dd><?= $version[$field] ? 'Sí' : 'No' ?></dd></div>
-        <?php endforeach; ?>
-    </dl>
-    <dl class="version-meta">
-        <div><dt>Autor</dt><dd><?= preverix_html($version['autor']) ?></dd></div>
-        <div><dt>Fecha (UTC)</dt><dd><?= preverix_html($version['fecha_creacion']) ?></dd></div>
-        <div><dt>Motivo</dt><dd><?= preverix_html($version['motivo']) ?></dd></div>
-    </dl>
-    <?php
-}
-
 $caseSummary = $active === null ? null : [
     'cliente' => $active['cliente'],
     'ruta' => $active['ruta'],
@@ -180,8 +151,18 @@ $caseSummary = $active === null ? null : [
 preverix_page_start($environment, $operator, 'expediente', null, $caseSummary);
 ?>
 <?php if ($operator !== null): ?>
-    <h1>Ficha del expediente</h1>
-    <p class="page-subtitle">Control de alcance comercial, decisiones de investigación y trazabilidad de versiones.</p>
+    <div class="page-heading">
+        <div>
+            <h1>Ficha del expediente</h1>
+            <p class="page-subtitle">Control de alcance comercial, decisiones de investigación y trazabilidad de versiones.</p>
+        </div>
+        <?php if ($databaseReady && $active !== null): ?>
+            <a class="action-link" href="<?= preverix_html(preverix_case_edit_url($environment)) ?>">
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                <span>Corregir ficha</span>
+            </a>
+        <?php endif; ?>
+    </div>
 <?php endif; ?>
 <?php if ($errors !== []): ?>
     <div class="message <?= http_response_code() === 429 ? 'warning' : 'error' ?> <?= array_filter($errors, static fn (string $error): bool => str_contains($error, 'MySQL') || str_contains($error, 'base de datos')) !== [] ? 'database' : '' ?>" role="alert">
@@ -218,110 +199,121 @@ preverix_page_start($environment, $operator, 'expediente', null, $caseSummary);
     </section>
 <?php elseif ($operator !== null): ?>
     <?php if ($databaseReady && $active === null): ?>
-        <p class="message">Este entorno todavía no tiene una ficha activa. Complete el formulario para crear la primera versión.</p>
-        <p><a class="button-secondary" href="#formulario">Crear expediente</a></p>
+        <section class="empty-state">
+            <span class="material-symbols-outlined" aria-hidden="true">description</span>
+            <h2>Sin expediente activo</h2>
+            <p class="directory-note">Este entorno todavía no tiene una ficha activa. Complete el formulario para crear la primera versión.</p>
+            <a class="action-link" href="<?= preverix_html(preverix_case_edit_url($environment)) ?>">
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                <span>Crear expediente</span>
+            </a>
+        </section>
     <?php elseif ($databaseReady): ?>
-        <section class="panel" aria-labelledby="ficha-activa">
-            <h2 id="ficha-activa"><?= preverix_html($active['cliente']) ?></h2>
-            <div class="badges">
-                <span class="badge active">Versión activa · v<?= preverix_html($active['numero_version']) ?></span>
-                <?php preverix_demo_label($identity['codigo_demo']); ?>
-                <?php preverix_demo_label($active['codigo_demo']); ?>
-            </div>
-            <?php preverix_case_details($active); ?>
-            <div class="section-links"><a href="#formulario">Corregir ficha</a><a href="#historial">Ver historial</a></div>
-        </section>
-        <section class="panel" id="historial" aria-labelledby="titulo-historial">
-            <details class="case-history">
-                <summary id="titulo-historial"><span class="material-symbols-outlined" aria-hidden="true">history</span> Historial completo de versiones <span class="history-count"><?= count($history) + 1 ?> versiones</span></summary>
-                <div class="history-version is-active">
-                    <span class="badge active">v<?= preverix_html($active['numero_version']) ?> · Versión activa</span>
-                    <span class="mono"><?= preverix_html($active['fecha_creacion']) ?> UTC</span>
-                    <p>Motivo: <?= preverix_html($active['motivo']) ?> · Autor: <?= preverix_html($active['autor']) ?> · Profundidad: <?= preverix_html($active['decision_1_profundidad']) ?></p>
+        <?php $versionCount = count($history) + 1; ?>
+        <article class="panel dossier-card" aria-labelledby="ficha-activa">
+            <header class="dossier-header">
+                <div>
+                    <h2 id="ficha-activa"><?= preverix_html($active['cliente']) ?></h2>
+                    <div class="badges">
+                        <span class="badge active">Versión activa · v<?= preverix_html($active['numero_version']) ?></span>
+                        <?php preverix_demo_label($identity['codigo_demo']); ?>
+                        <?php preverix_demo_label($active['codigo_demo']); ?>
+                    </div>
                 </div>
-                <?php if ($history === []): ?>
-                    <p>Todavía no hay versiones históricas.</p>
-                <?php endif; ?>
-                <?php foreach ($history as $version): ?>
-                    <details class="history-version is-replaced">
-                        <summary><span class="badge historical">v<?= preverix_html($version['numero_version']) ?> · Versión histórica sustituida</span></summary>
-                        <?php preverix_demo_label($version['codigo_demo']); ?>
-                        <?php preverix_case_details($version); ?>
-                    </details>
-                <?php endforeach; ?>
-            </details>
-        </section>
-    <?php endif; ?>
+                <div class="dossier-route">
+                    <span class="dossier-route-label">Ruta actual:</span>
+                    <span class="mono"><?= preverix_html($active['ruta']) ?></span>
+                </div>
+            </header>
 
-    <?php if ($form !== null): ?>
-        <?php $creating = $form['version_esperada'] === ''; ?>
-        <section class="panel" id="formulario" aria-labelledby="titulo-formulario">
-            <h2 id="titulo-formulario"><?= $creating ? 'Crear ficha' : 'Corregir ficha' ?></h2>
-            <?php if (http_response_code() === 409 || isset($errors['referencias'])): ?>
-                <p><a href="<?= preverix_html(preverix_case_url($environment)) ?>">Abrir la ficha actual</a></p>
-            <?php endif; ?>
-            <form method="post" action="<?= preverix_html(preverix_case_url($environment)) ?>">
-                <input type="hidden" name="accion" value="guardar">
-                <input type="hidden" name="csrf" value="<?= preverix_html(preverix_csrf($environment . ':guardar')) ?>">
-                <?php foreach (['expediente_id', 'version_esperada', 'operacion_id'] as $reference): ?>
-                    <input type="hidden" name="<?= $reference ?>" value="<?= preverix_html($form[$reference]) ?>">
-                <?php endforeach; ?>
-                <fieldset>
-                    <legend>1. Identificación y alcance</legend>
-                    <div class="form-grid">
-                        <?php foreach (['cliente', 'pais', 'oferta', 'objetivo'] as $field): ?>
-                            <?php preverix_case_input($field, $form, $errors); ?>
-                        <?php endforeach; ?>
+            <div class="dossier-rows">
+                <div class="dossier-grid-3">
+                    <div class="dossier-cell">
+                        <span class="dossier-label">Cliente</span>
+                        <span class="dossier-value"><?= preverix_html($active['cliente']) ?></span>
                     </div>
-                </fieldset>
-                <fieldset>
-                    <legend>2. Parámetros y decisiones</legend>
-                    <div class="form-grid">
-                        <?php foreach (['idiomas', 'decision_1_profundidad'] as $field): ?>
-                            <?php preverix_case_input($field, $form, $errors); ?>
-                        <?php endforeach; ?>
-                        <?php foreach (PREVERIX_CASE_BOOLEAN_FIELDS as $field => $label): ?>
-                            <label><?= $label ?>
-                                <select name="<?= $field ?>" required <?= isset($errors[$field]) ? 'aria-invalid="true"' : '' ?>>
-                                    <option value="">Seleccione</option>
-                                    <option value="1" <?= (string) ($form[$field] ?? '') === '1' ? 'selected' : '' ?>>Sí</option>
-                                    <option value="0" <?= (string) ($form[$field] ?? '') === '0' ? 'selected' : '' ?>>No</option>
-                                </select>
-                            </label>
-                        <?php endforeach; ?>
+                    <div class="dossier-cell">
+                        <span class="dossier-label">País</span>
+                        <span class="dossier-value"><?= preverix_html($active['pais']) ?></span>
                     </div>
-                </fieldset>
-                <fieldset>
-                    <legend>3. Registro de auditoría</legend>
-                    <div class="form-grid">
-                        <?php preverix_case_input('autor', $form, $errors); ?>
-                        <p class="route">Ruta del expediente <strong><?= preverix_html($active['ruta'] ?? PREVERIX_CASE_ROUTE) ?></strong></p>
-                        <?php preverix_case_input('motivo', $form, $errors); ?>
+                    <div class="dossier-cell">
+                        <span class="dossier-label">Idiomas</span>
+                        <span class="dossier-value"><?= preverix_html($active['idiomas']) ?></span>
                     </div>
-                </fieldset>
-                <p><button type="submit"><?= $creating ? 'Crear expediente' : 'Guardar nueva versión' ?></button></p>
-            </form>
-        </section>
+                </div>
+
+                <div class="dossier-row">
+                    <span class="dossier-label">Oferta</span>
+                    <span class="dossier-value"><?= preverix_html($active['oferta']) ?></span>
+                </div>
+
+                <div class="dossier-row">
+                    <span class="dossier-label">Objetivo</span>
+                    <span class="dossier-value"><?= preverix_html($active['objetivo']) ?></span>
+                </div>
+
+                <div class="dossier-grid-3 dossier-highlight">
+                    <div class="dossier-cell">
+                        <span class="dossier-label">1. Profundidad de investigación</span>
+                        <span class="dossier-value is-primary"><?= preverix_html($active['decision_1_profundidad']) ?></span>
+                    </div>
+                    <div class="dossier-cell">
+                        <span class="dossier-label">2. Iniciar desde cero</span>
+                        <span class="dossier-value"><?= $active['decision_2_desde_cero'] ? 'Sí' : 'No' ?></span>
+                    </div>
+                    <div class="dossier-cell">
+                        <span class="dossier-label">3. Elaborar reporte HTML</span>
+                        <span class="dossier-value"><?= $active['decision_3_reporte_html'] ? 'Sí' : 'No' ?></span>
+                    </div>
+                </div>
+
+                <div class="dossier-grid-3">
+                    <div class="dossier-cell">
+                        <span class="dossier-label">Autor</span>
+                        <span class="dossier-value is-sm"><?= preverix_html($active['autor']) ?></span>
+                    </div>
+                    <div class="dossier-cell">
+                        <span class="dossier-label">Fecha (UTC)</span>
+                        <span class="dossier-value is-sm mono tabular-nums"><?= preverix_html($active['fecha_creacion']) ?></span>
+                    </div>
+                    <div class="dossier-cell">
+                        <span class="dossier-label">Motivo</span>
+                        <span class="dossier-value is-sm"><?= preverix_html($active['motivo']) ?></span>
+                    </div>
+                </div>
+
+                <div class="dossier-history" id="historial">
+                    <details class="case-history">
+                        <summary id="titulo-historial">
+                            <span class="material-symbols-outlined" aria-hidden="true">history</span>
+                            <span>Historial completo de versiones</span>
+                            <span class="history-count"><?= $versionCount ?> <?= $versionCount === 1 ? 'versión registrada' : 'versiones registradas' ?></span>
+                        </summary>
+                        <div class="history-list">
+                            <div class="history-version is-active">
+                                <span class="badge active">v<?= preverix_html($active['numero_version']) ?> · Versión activa</span>
+                                <span class="mono"><?= preverix_html($active['fecha_creacion']) ?> UTC</span>
+                                <p>Motivo: <?= preverix_html($active['motivo']) ?> · Autor: <?= preverix_html($active['autor']) ?> · Profundidad: <?= preverix_html($active['decision_1_profundidad']) ?></p>
+                            </div>
+                            <?php if ($history === []): ?>
+                                <p class="directory-note">Todavía no hay versiones históricas.</p>
+                            <?php endif; ?>
+                            <?php foreach ($history as $version): ?>
+                                <details class="history-version is-replaced">
+                                    <summary>
+                                        <span class="badge historical">v<?= preverix_html($version['numero_version']) ?> · Versión histórica sustituida</span>
+                                        <span class="mono"><?= preverix_html($version['fecha_creacion']) ?> UTC</span>
+                                    </summary>
+                                    <?php preverix_demo_label($version['codigo_demo']); ?>
+                                    <?php preverix_case_details($version); ?>
+                                </details>
+                            <?php endforeach; ?>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </article>
     <?php endif; ?>
 <?php endif; ?>
 <?php
 preverix_page_end();
-
-function preverix_case_input(string $field, array $form, array $errors): void
-{
-    [$label, $limit] = PREVERIX_CASE_FIELDS[$field];
-    $multiline = in_array($field, ['oferta', 'objetivo', 'motivo'], true);
-    $value = preverix_html($form[$field] ?? '');
-    $invalid = isset($errors[$field]) ? 'aria-invalid="true"' : '';
-    ?>
-    <label class="<?= $multiline ? 'wide' : '' ?>"><?= $label ?><?= $field === 'idiomas' ? ' (opcional)' : '' ?>
-        <?php if ($multiline): ?>
-            <textarea name="<?= $field ?>" rows="3" maxlength="<?= $limit ?>" required <?= $invalid ?>><?= $value ?></textarea>
-        <?php else: ?>
-            <input name="<?= $field ?>" value="<?= $value ?>" maxlength="<?= $limit ?>"
-                <?= $field === 'idiomas' ? '' : 'required' ?> <?= $invalid ?>
-                <?= $field === 'cliente' && $form['expediente_id'] !== '' ? 'readonly' : '' ?>>
-        <?php endif; ?>
-    </label>
-    <?php
-}

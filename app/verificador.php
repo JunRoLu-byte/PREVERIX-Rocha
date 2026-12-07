@@ -118,10 +118,23 @@ function preverix_vr6_instruccion(array $claim, array $instructions, string $sou
     return false;
 }
 
+/** Normalización canónica para huella de idempotencia (insensible a mayúsculas y puntuación final). */
+function preverix_vr_normalizar_identidad(string $text): string
+{
+    $normalized = preverix_vr_normalizar($text);
+    $normalized = preg_replace('/[.,;:]+$/u', '', $normalized) ?? $normalized;
+    return mb_strtolower(trim($normalized), 'UTF-8');
+}
+
 function preverix_vr7_idempotencia(array $claim, string $sourceId): string
 {
-    return hash('sha256', json_encode([$sourceId, $claim['sujeto_tipo'],
-        preverix_vr_normalizar($claim['sujeto']), $claim['atributo'], preverix_vr_normalizar($claim['valor'])], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    return hash('sha256', json_encode([
+        $sourceId,
+        $claim['sujeto_tipo'],
+        preverix_vr_normalizar_identidad($claim['sujeto']),
+        $claim['atributo'],
+        preverix_vr_normalizar_identidad($claim['valor']),
+    ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 }
 
 function preverix_vr8_descarte(array $claim, string $rule, string $reason): array

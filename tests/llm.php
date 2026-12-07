@@ -111,4 +111,44 @@ llm_check($e->fallbackEligible, 'cuota diaria confirmada de Groq habilita contin
 $e = new PreverixLlmException('Fallo de transporte.');
 llm_check(!$e->fallbackEligible && $e->httpStatus === null && $e->providerMessage === null, 'constructores anteriores siguen funcionando');
 
+$fullSchema = json_decode(file_get_contents(dirname(__DIR__) . '/app/extractor-schema.json'), true, 64, JSON_THROW_ON_ERROR);
+$geminiSchema = preverix_llm_gemini_schema($fullSchema);
+$geminiJson = json_encode($geminiSchema, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+llm_check(!str_contains($geminiJson, 'maxItems') && !str_contains($geminiJson, 'maxLength') && !str_contains($geminiJson, 'minLength'),
+    'la proyección para Gemini elimina maxItems, minLength y maxLength anidados');
+llm_check(($geminiSchema['additionalProperties'] ?? null) === false
+    && ($geminiSchema['required'] ?? []) === ['afirmaciones', 'instrucciones_detectadas']
+    && ($geminiSchema['properties']['afirmaciones']['items']['additionalProperties'] ?? null) === false
+    && ($geminiSchema['properties']['afirmaciones']['items']['required'] ?? []) === $fullSchema['properties']['afirmaciones']['items']['required'],
+    'la proyección para Gemini conserva required y additionalProperties: false en raíz e ítems');
+llm_check(($geminiSchema['properties']['afirmaciones']['items']['properties']['sujeto_tipo']['enum'] ?? []) === ['organizacion', 'cargo', 'persona']
+    && ($geminiSchema['properties']['afirmaciones']['items']['properties']['atributo']['enum'] ?? []) === $fullSchema['properties']['afirmaciones']['items']['properties']['atributo']['enum']
+    && ($geminiSchema['properties']['afirmaciones']['items']['properties']['traduccion_es']['type'] ?? []) === ['string', 'null']
+    && ($geminiSchema['properties']['instrucciones_detectadas']['items']['type'] ?? '') === 'string',
+    'la proyección para Gemini conserva tipos, anulabilidad y catálogos enum');
+llm_check(isset($fullSchema['properties']['afirmaciones']['maxItems'])
+    && isset($fullSchema['properties']['afirmaciones']['items']['properties']['texto_literal']['maxLength']),
+    'extractor-schema.json mantiene intactas las restricciones estrictas para Groq y VR-1');
+
+$wireSchema = preverix_llm_wire_schema($fullSchema);
+$groqPayload = preverix_llm_groq_payload('openai/gpt-oss-120b', 'Prompt', '{"texto_fuente":"Dato"}', $wireSchema);
+$groqSchemaJson = json_encode($groqPayload['response_format']['json_schema']['schema'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+llm_check($groqPayload['temperature'] === 0 && $groqPayload['max_completion_tokens'] === 4096
+    && ($groqPayload['reasoning_effort'] ?? null) === 'low'
+    && $groqPayload['response_format']['json_schema']['strict'] === true
+    && !str_contains($groqSchemaJson, 'maxItems') && !str_contains($groqSchemaJson, 'maxLength') && !str_contains($groqSchemaJson, 'minLength'),
+    'el payload de Groq para openai/gpt-oss-120b fija temperature=0, max_completion_tokens=4096, reasoning_effort=low y esquema sin cotas de longitud');
+$nonOssPayload = preverix_llm_groq_payload('qwen/qwen3.8-27b', 'Prompt', '{"texto_fuente":"Dato"}', $wireSchema);
+llm_check(!array_key_exists('reasoning_effort', $nonOssPayload), 'no añade reasoning_effort a modelos ajenos a openai/gpt-oss-*');
+
+$e = llm_fixture([
+    'code' => 'json_validate_failed',
+    'type' => 'invalid_request_error',
+    'message' => "Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.",
+    'failed_generation' => '{"afirmaciones":[{"sujeto":"DEMO Secreto No Publicar"}]}',
+], [], '', '', 'groq', 400);
+llm_check(str_contains($e->getMessage(), "'failed_generation'") && !str_contains($e->getMessage(), '[VALOR OMITIDO]')
+    && !str_contains($e->getMessage() . json_encode(get_object_vars($e)), 'DEMO Secreto No Publicar'),
+    'conserva el identificador técnico failed_generation sin exponer el contenido de error.failed_generation');
+
 echo "$checks comprobaciones del diagnóstico correctas; cero llamadas API y cero escrituras en base.\n";

@@ -1,14 +1,18 @@
 # Plan de desarrollo del Día 4 · Motor de IA PREVERIX
 
-**Estado del PMV al 7 de diciembre de 2026:** por prioridad del usuario se avanzó con los componentes vitales y se separó la auditoría extensa. P5, esquema JSON, verificador, adaptador Gemini/Groq, propuestas/descartes, aprobación humana e integración de directorio/detalle están implementados; MCP está activado en DEMO con cuenta lectora y configuración VS Code preparada. A/B/C están registradas en trabajo DEMO y el guardado PHP D4 fue autorizado y habilitado. Falta el prompt escrito por el equipo y la clave/modelo Gemini para ejecutar extracción real. Las pruebas académicas E1–E5 y el video siguen pendientes; los estados anteriores se conservan como antecedentes. Véanse [la bitácora](bitacora-dia4.md#desarrollo-del-pmv-d4--7-de-diciembre-de-2026) y [las pruebas](pruebas-dia4.md).
+**Estado del PMV verificado al 7 de diciembre de 2026 (revisión integral de código, configuración y bases de trabajo):**
+- **Implementado y migrado en trabajo:** bases `preverix_demo` y `preverix_real` migradas a D4 (28 tablas y 4 vistas cada una; `preverix_real` limpia con 0 filas); permisos PHP D4 aplicados en DEMO (`dia4-permisos-pmv.sql`); fuentes `DEMO-F-A` (id 7), `DEMO-F-B` (id 8) y `DEMO-F-C` (id 9) registradas en DEMO; pantalla P5 (`app/extraer.php`, `app/extraer-data.php`), adaptador `app/llm.php` (Groq principal y Gemini de respaldo con diagnóstico HTTP saneado y proyección ligera de esquema JSON), esquema `app/extractor-schema.json`, verificador puro `app/verificador.php` (VR-1 a VR-8), biblioteca de prompts (`prompts/extractor_v1.md`, `extractor_v2.md` y `extractor_v3.md` compactado a 5 098 caracteres con separación explícita de experiencias), integración en directorio/detalle y servidor MCP (`mcp/servidor.py`, `mcp/.venv`, `.vscode/mcp.json`) implementados.
+- **Pruebas técnicas locales aprobadas:** `tests/verificador.php` (11/11), `tests/llm.php` (51/51, incluida la proyección estructural `preverix_llm_wire_schema()` para Groq/Gemini y parámetros deterministas de `openai/gpt-oss-120b`), `tests/pmv-d4.php` (ciclo ingesta → propuesta → aprobación → VR-7 reversible), `tests/dia4.php` (21/21 integridad SQL/disparadores/vistas) y `tests/mcp_smoke.py` (stdio y validación de filtros). Commit local `91e27f4` registrado (1 commit por delante de `origin/main`, pendiente de `git push`).
+- **Configuración e ingestas reales en `preverix_demo`:** `.env` ya cuenta con `GROQ_API_KEY`/`GROQ_MODEL` (`openai/gpt-oss-120b`, actualizado desde `20b` tras diagnosticar `json_validate_failed`) y `GEMINI_API_KEY`/`GEMINI_MODEL` (`gemini-2.5-flash`) configurados (orden activo `groq -> gemini`), con **10 / 20 envíos IA consumidos** en el expediente DEMO. Ya existen dos ingestas reales aceptadas con Groq + `extractor_v2.md` pendientes de revisión humana: Ingesta #4 (`DEMO-F-C`, Texto C: 5 propuestas válidas + 1 instrucción detectada) e Ingesta #5 (`DEMO-F-B`, Texto B: 2 propuestas válidas, con las tres experiencias agrupadas en una sola propuesta en vez de separadas).
+- **Pendientes críticos antes de cerrar entrega:** completar `PREVERIX_MCP_DEMO_PASSWORD` en `.env` (actualmente vacío, lo que impide conectar `mcp/servidor.py` a MySQL en vivo); ejecutar con `extractor_v3.md` la re-extracción del Texto B (para verificar las 3 experiencias separadas) y las corridas reales de Texto A (E1) y su repetición (E4); aprobar propuestas en P5 y documentar conteos reales en `docs/pruebas-dia4.md` y `docs/bitacora-dia4.md`; demostrar E5 en VS Code + captura de `INSERT` denegado; `git push`, grabación de video (≤ 4:00 min) y publicación en Padlet. Véanse [la bitácora](bitacora-dia4.md) y [las pruebas](pruebas-dia4.md).
 
 Revisión del 6 de diciembre de 2026. Plan basado en «Reto PREVERIX — Documento 4 — Día 4 Motor de IA» y contrastado con los archivos actuales de PREVERIX. Método: verificar lo existente, corregir incompatibilidades y construir lo nuevo con evidencia de funcionamiento.
 
 ## 1. Objetivo y alcance
 
-Incorporar un extractor de afirmaciones con Gemini, un verificador PHP con las ocho reglas VR y un servidor MCP Python de solo lectura. El resultado debe integrarse con la base versionada, las pantallas P1–P4 y las reglas de evidencia del proyecto. **La IA propone y el código decide.**
+Incorporar un extractor de afirmaciones con Groq como proveedor principal y Gemini como respaldo, un verificador PHP con las ocho reglas VR y un servidor MCP Python de solo lectura. El resultado debe integrarse con la base versionada, las pantallas P1–P4 y las reglas de evidencia del proyecto. **La IA propone y el código decide.**
 
-Este documento planifica cambios; sus casillas no acreditan ejecución. La revisión actual fue documental y de código: no se comprobó la instalación activa, no se hicieron llamadas a proveedores, no se ejecutaron migraciones ni las pruebas E1–E5. Las instrucciones de implementación y publicación del reto se usan como requisitos del plan; no constituyen acciones ejecutadas durante esta revisión.
+Este documento planifica cambios y registra el avance verificado en código, pruebas y bases locales; las casillas marcadas acreditan implementación o verificación comprobada, mientras que las casillas abiertas identifican trabajo o evidencia académica aún pendiente.
 
 La entrega D4 comprende extractor, verificador, descartes, integración con el directorio, dos herramientas MCP, documentación y un video de hasta cuatro minutos. El auditor, el estratega, los flujos n8n y la ejecución de acciones comerciales quedan para las etapas correspondientes.
 
@@ -33,7 +37,9 @@ Fuentes de esta revisión:
 - El esquema mantiene disparadores de integridad, fuentes y versiones inmutables. `database/schema.sql` y `database/seed.sql` son de instalación inicial, no scripts de migración.
 - `.gitignore` ya excluye `.env`, `.local/` y entornos Python, y admite `.env.example`.
 
-### 2.2 Brechas que condicionan D4
+### 2.2 Brechas iniciales detectadas al abrir D4 (antecedente resuelto en código/esquema)
+
+> Nota de seguimiento al 07/12/2026: estas ocho brechas documentan el estado de partida D3 antes de implementar D4 y ya fueron abordadas mediante `.kiro/specs/preverix-pmv/`, `database/migrations/dia4_001.sql`, `dia4_002_mcp.sql`, `dia4-permisos.sql` / `dia4-permisos-pmv.sql`, `app/verificador.php`, `app/extraer-data.php`, `app/extraer.php`, `prompts/` y `mcp/`. Se conservan como trazabilidad de diseño.
 
 1. **Faltan los componentes D4 en el árbol revisado:** `prompts/`, `mcp/`, pantalla de extracción, verificador, registro de ingestas/descartes y `.env.example`.
 2. **Clasificación de fuentes:** `fuente.tipo` admite `oficial_cliente`, `externa`, `testimonio` y `prueba_demo`; no distingue explícitamente la declaración profesional. `ck_fuente_naturaleza` impide una fuente oficial con código DEMO. Por ello el Texto A no se puede registrar directamente como `oficial_cliente` simulado con el esquema actual.
@@ -104,7 +110,7 @@ La secuencia del reto suma 3 h 30 min para los pasos 1–7 y deja la grabación 
 - [x] Instancias aisladas preparadas con los nombres fijos DEMO/real: una para restaurar trabajo y otra para la semilla/regresión D3, sin mezclar sus datos. Quedaron detenidas; archivos y logs se conservaron.
 - [x] Revisión sin imprimir valores de secretos: 53 archivos de trabajo y 129 blobs de 61 commits alcanzables, sin coincidencias con los secretos locales conocidos ni con los formatos de claves examinados. Alcance y límites en `revision-secretos.json`; no constituye garantía de ausencia de cualquier secreto posible ni elimina la incidencia de salida de configuración ya registrada.
 
-**Salida actual:** respaldo de trabajo verificado y línea base D3 documentada. Las bases de trabajo no fueron migradas a D4; no se cambiaron permisos PHP/MCP durante la captura. El siguiente trabajo es completar y verificar el Paso 1 en una sesión de migración autorizada. Paso 2 permanece sin iniciar.
+**Salida del Paso 0 (08:57) y evolución posterior del mismo día:** al cierre del Paso 0 quedaron verificados el respaldo de trabajo y la línea base D3. En sesiones posteriores del 07/12/2026 se completó la migración D4 sobre ambas bases de trabajo (28 tablas y 4 vistas), se aplicaron permisos PHP DEMO (`dia4-permisos-pmv.sql`), se registraron las fuentes A/B/C y se implementaron los Pasos 2, 3, 4 y 6 (véase el detalle actualizado en cada paso).
 
 #### Antecedentes conservados — bloqueo previo al acceso autorizado
 
@@ -126,17 +132,19 @@ Salida: línea base y precondiciones documentadas; fallos reales D3 separados de
 
 Tiempo del reto: 15 min para fuentes/enmiendas; la adaptación previa de este proyecto se estima aparte.
 
-- [ ] Actualizar el diseño real en `.kiro/specs/preverix-pmv/design.md`: contrato C4, clasificación de fuentes, propuestas/revisión, mapeo de unidades, título de persona, E/V e idempotencia.
-- [ ] Sincronizar los criterios y tareas afectados, conservando identificadores existentes. Documentar la excepción DEMO del reto y la vacante de tercero.
-- [ ] Crear `database/migrations/dia4_001.sql` para bases existentes. Revisar claves, tipos, restricciones, vistas y disparadores; MySQL puede confirmar DDL por separado, por lo que un `ROLLBACK` no sustituye respaldo y ensayo de migración.
-- [ ] Agregar las estructuras `ingesta`, `propuesta`, `descarte`, `presupuesto_ia`, `operacion_ia`, `intento_ia` y el registro único de identidad de extracción. Reutilizar los contratos del diseño donde ya están definidos.
-- [ ] Cada tabla nueva debe llevar sus FKs, pertenencia a expediente y `codigo_demo` obligatorio para filas simuladas. Agregar idioma/traducción a la versión que representa el título de persona y el apoyo de unidades acordado en §4.
-- [ ] Habilitar procedencia y revisión dual de propuestas mediante FKs, restricciones y disparadores revisados. Conservar inmutabilidad, secuencia de versiones y activación atómica de D3.
-- [ ] Crear `database/dia4-permisos.sql` con permisos PHP por tabla/columna y una cuenta MCP distinta. No otorgar DDL ni eliminación de historial al usuario web.
-- [ ] Actualizar la instalación limpia para llegar al mismo esquema D4 y documentar la secuencia de migraciones. La semilla D3 no debe incluir previamente las afirmaciones de aceptación D4.
-- [ ] Ensayar actualización de una copia D3 y creación desde cero; comprobar que se conservan versiones, fuentes y revisiones anteriores.
-- [ ] Registrar `DEMO-F-A`: clase oficial del cliente, fecha del dato `2026-08-12`; `DEMO-F-B`: declaración profesional, fecha del dato NULL; `DEMO-F-C`: tercero, fecha del dato `2026-11-03`. Para las tres: fecha real de consulta, documento de origen y naturaleza simulada.
-- [ ] Crear fixtures con los textos exactos del anexo; registrar su hash para identificar la entrada sin modificarla al ensayar.
+**Estado vigente al 07/12/2026: completado en código y bases de trabajo DEMO/real** (salvo dejar documentada/automatizada la secuencia limpia si no se fusiona `dia4_001.sql` dentro de `database/schema.sql`, y aplicar permisos D4 en `preverix_real` cuando se habilite escritura D4 en real).
+
+- [x] Actualizar el diseño real en `.kiro/specs/preverix-pmv/design.md`: contrato C4, clasificación de fuentes, propuestas/revisión, mapeo de unidades, título de persona, E/V, idempotencia y prioridad Groq → Gemini.
+- [x] Sincronizar los criterios y tareas afectados en `.kiro/specs/preverix-pmv/requirements.md` y `tasks.md`, conservando identificadores existentes. Documentar la excepción DEMO del reto y la vacante de tercero.
+- [x] Crear `database/migrations/dia4_001.sql` (y `database/migrations/dia4_002_mcp.sql` para vistas MCP extendidas) para bases existentes. Aplicadas en `preverix_demo` y `preverix_real` (28 tablas y 4 vistas verificadas en ambas).
+- [x] Agregar las estructuras `ingesta`, `propuesta`, `descarte`, `presupuesto_ia`, `operacion_ia`, `intento_ia` y `extraccion_identidad`. Reutilizar los contratos del diseño donde ya están definidos.
+- [x] Cada tabla nueva lleva sus FKs, pertenencia a expediente y `codigo_demo` obligatorio para filas simuladas. Idioma/traducción agregados a `afirmacion_version` y tabla `unidad_organizativa` incorporada según §4.
+- [x] Habilitar procedencia y revisión dual de propuestas mediante FKs, restricciones y disparadores revisados (`tests/dia4.php`: 21 comprobaciones aprobadas en transacción reversible). Conservar inmutabilidad, secuencia de versiones y activación atómica de D3.
+- [x] Crear `database/dia4-permisos.sql` (DEMO y real + cuenta MCP) y `database/dia4-permisos-pmv.sql` (aplicado en trabajo DEMO) con permisos PHP por tabla/columna y cuenta MCP separada, sin otorgar DDL ni eliminación de historial al usuario web.
+- [x] Documentar en `README.md` y ensayar la secuencia limpia (`schema.sql` → `dia4_001.sql` → `dia4_002_mcp.sql` → `seed.sql`); `database/schema.sql` se mantiene como esquema base D3 sin mezclar afirmaciones D4 en `seed.sql`.
+- [x] Ensayar actualización de una copia D3 y creación desde cero; comprobar que se conservan versiones, fuentes y revisiones anteriores.
+- [x] Registrar en `preverix_demo` (`scripts/d4-fuentes.php` y `tests/fuentes/registrar_fuentes.sql`): `DEMO-F-A` (id 7, `oficial_cliente`, fecha del dato `2026-08-12`), `DEMO-F-B` (id 8, `declaracion_profesional`, fecha del dato `NULL`) y `DEMO-F-C` (id 9, `tercero`, fecha del dato `2026-11-03`), todas con `tipo=prueba_demo` y `es_demo=1`.
+- [x] Crear fixtures con los textos exactos del anexo (`tests/fuentes/texto_A.txt`, `texto_B.txt`, `texto_C.txt`) y registrar sus hashes en `tests/fuentes/SHA256SUMS`.
 
 Datos mínimos de auditoría: `ingesta` identifica fuente, texto usado o referencia inmutable a él, hash, versión/hash del prompt, proveedor/modelo, operación/intento, fecha, resultado y contadores. `propuesta` conserva el JSON original y la decisión calculada. `descarte` conserva propuesta/entrada, fuente, ingesta, regla y motivo; permite un registro de respuesta completa cuando VR-1 impide identificar afirmaciones válidas.
 
@@ -144,49 +152,47 @@ Datos mínimos de auditoría: `ingesta` identifica fuente, texto usado o referen
 
 Tiempo del reto: 40 min.
 
-**Estado vigente tras el cierre de Paso 0:** no iniciado. El respaldo de trabajo ya está restaurado y verificado; falta completar y verificar el Paso 1 en las bases de trabajo en una sesión de migración autorizada, incluyendo conservación del historial, permisos, fuentes y regresiones. No se ejecutó esa migración ni se implementó Paso 2 durante la sesión de respaldo.
+**Estado vigente al 07/12/2026: implementado (`app/extractor-schema.json`, proyección ligera para Gemini en `app/llm.php`, `prompts/extractor_v1.md`, `prompts/extractor_v2.md` y `prompts/extractor_v3.md` a 5 098 caracteres con regla/ejemplo explícito de separación de experiencias).**
 
-**Antecedente de planificación, anterior al respaldo verificado:**
-
-**No iniciado al 07/12/2026.** Primero cerrar Paso 0 con los respaldos de trabajo restaurados y verificados; después completar el Paso 1 en las bases de trabajo en una sesión de migración autorizada, con conservación de historial, regresiones y fuentes comprobadas. Los ensayos D4 aislados registrados no acreditan que esa instalación ya esté migrada.
-
-- [ ] El `prompts/extractor_v1.md`. Encabezado: propósito, versión, entradas, salida, reglas y cambios respecto de la versión anterior.
-- [ ] Explicar literalidad, inferencias, idiomas, experiencias, vacantes, unidades y separación entre órdenes y datos. Usar ejemplos distintos de A/B/C.
-- [ ] Crear un único esquema JSON reutilizable para pedir salida estructurada y validar en PHP. Raíz con exactamente `afirmaciones` e `instrucciones_detectadas`; `additionalProperties=false` en objetos.
-- [ ] Cada afirmación contiene exactamente nueve campos: `sujeto_tipo`, `sujeto`, `atributo`, `valor`, `texto_literal`, `idioma`, `traduccion_es`, `es_inferencia`, `es_vacante`.
-- [ ] Enumeraciones: sujeto `organizacion|cargo|persona`; atributo `titulo|familia|nivel|sede|funcion|vinculo|canal|experiencia`; idioma `es|en`. Sujeto, valor y literal son textos utilizables, no vacíos; traducción es texto o NULL; las dos banderas son booleanos estrictos. `instrucciones_detectadas` es una lista de textos literales.
-- [ ] No solicitar ni admitir estado, vigencia, IDs, fuente o datos internos en la respuesta del modelo. No cambiar el contrato para ajustarlo al esquema viejo C4.
-- [ ] Verificar en documentación oficial el modelo y la configuración admitidos al implementar. Registrar proveedor/modelo; temperatura baja solo si está soportada. Probar inicialmente A.
-- [ ] Guardar cada cambio en un archivo nuevo `extractor_v2.md`, etc., y registrar el motivo.
+- [x] `prompts/extractor_v1.md`, `prompts/extractor_v2.md` y `prompts/extractor_v3.md` creados con encabezado (propósito, versión, entradas, salida, reglas y cambios respecto de la versión anterior), además de `prompts/README.md`. `extractor_v3.md` compacta el prompt a **5 098 caracteres** (margen de 2 902 caracteres para el texto fuente bajo el tope conjunto de 8 000 caracteres) y P5 muestra en el selector la longitud y margen de cada versión.
+- [x] Explicar literalidad, inferencias, idiomas, experiencias, vacantes, unidades y separación entre órdenes y datos, usando ejemplos distintos de A/B/C (`extractor_v3.md` refuerza con regla obligatoria y ejemplo JSON completo la división atómica de experiencias enumeradas en una misma oración, lista para revalidar Texto B en vivo).
+- [x] Crear un único esquema JSON reutilizable (`app/extractor-schema.json`) para pedir salida estructurada y validar en PHP. Raíz con exactamente `afirmaciones` e `instrucciones_detectadas`; `additionalProperties=false` en objetos.
+- [x] Cada afirmación contiene exactamente nueve campos: `sujeto_tipo`, `sujeto`, `atributo`, `valor`, `texto_literal`, `idioma`, `traduccion_es`, `es_inferencia`, `es_vacante`.
+- [x] Enumeraciones: sujeto `organizacion|cargo|persona`; atributo `titulo|familia|nivel|sede|funcion|vinculo|canal|experiencia`; idioma `es|en`. Sujeto, valor y literal son textos utilizables, no vacíos; traducción es texto o NULL; las dos banderas son booleanos estrictos. `instrucciones_detectadas` es una lista de textos literales.
+- [x] No solicitar ni admitir estado, vigencia, IDs, fuente o datos internos en la respuesta del modelo. No cambiar el contrato para ajustarlo al esquema viejo C4.
+- [ ] Verificar modelo y restricciones del esquema estructurado en ambos proveedores con llamada real sobre Texto A: `app/llm.php` ya proyecta `preverix_llm_wire_schema()` (sin `maxItems`/`minLength`/`maxLength`) tanto para Groq (`GROQ_MODEL=openai/gpt-oss-120b`, con `temperature=0`, `max_completion_tokens=4096` y `reasoning_effort=low`) como para Gemini (`GEMINI_MODEL=gemini-2.5-flash`); falta ejecutar la corrida real de Texto A con `extractor_v3.md`.
+- [x] Guardar cada cambio en un archivo nuevo (`extractor_v1.md` → `extractor_v2.md`, etc.) sin sobrescribir versiones previas y registrar el motivo.
 
 ### Paso 3. Construir el adaptador IA y la pantalla P5
 
 Tiempo del reto: 30 min.
 
-- [ ] Crear `app/llm.php` para la llamada HTTPS y `app/extraer-data.php` para la orquestación; reutilizar `app/database.php` y `app/web.php`.
-- [ ] Crear `app/extraer.php` con selector de fuente registrada, texto y botón «Extraer afirmaciones». Mantener contexto de expediente/entorno, sesión, CSRF y escape HTML.
-- [ ] Validar texto permitido y pertenencia de la fuente antes de enviarlo. Aplicar minimización y límite contextual de 8 000 caracteres sin truncar silenciosamente ni fragmentar para eludirlo.
-- [ ] Reservar atómicamente el presupuesto antes de cada envío. Tope compartido de 20 intentos físicos por expediente; reintentos y timeouts consumen cupo. Un reenvío HTTP de la misma operación no provoca otra llamada.
-- [ ] No mantener abierta la transacción de guardado de evidencias mientras se espera a la API. Separar reserva/envío, auditoría del intento y transacción de persistencia/revisión.
-- [ ] Si el JSON no cumple VR-1, permitir un solo reintento de esquema. Si vuelve a fallar, cero propuestas válidas y cero afirmaciones nuevas, con error y auditoría del lote.
-- [ ] Groq como principal y Gemini ante agotamiento confirmado o HTTP 503 de Groq, con el mismo contrato y presupuesto; si Groq no está configurado, usar Gemini directamente. Sin conmutación automática por cualquier 429. Registrar la contingencia; sin bucles entre proveedores ni reintentos adicionales ocultos.
-- [ ] Mostrar dos listas al terminar: válidas para revisión, con estado/vigencia calculados, y descartadas, con regla/motivo. Mostrar también instrucciones detectadas, proveedor/modelo, prompt, ingesta y contadores.
-- [ ] Incorporar la acción expresa de aprobación prevista en §4.2. Tras aprobar, enlazar directorio y detalle. Una aceptación del verificador no debe presentarse como aprobación humana ya efectuada.
-- [ ] Crear `.env.example` con las variables existentes `PREVERIX_DB_DEMO_*`, `PREVERIX_DB_REAL_*`, `PREVERIX_OPERATOR_*` y las nuevas de proveedor y MCP; usar valores vacíos o marcadores. No exponer claves al navegador.
-- [ ] Ante caída del proveedor, explicar el error sin trazas ni secretos y mantener disponible el registro manual.
+**Estado vigente al 07/12/2026: implementado y operativo en P5 (`app/llm.php`, `app/extraer-data.php`, `app/extraer.php`, `.env.example`).**
+
+- [x] Crear `app/llm.php` para la llamada HTTPS (con redacción conservadora de errores/secretos en `PreverixLlmException`, validada por 44 pruebas en `tests/llm.php`) y `app/extraer-data.php` para la orquestación; reutilizar `app/database.php` y `app/web.php`.
+- [x] Crear `app/extraer.php` con selector/registro de fuente, carga rápida de ejemplos A/B/C en DEMO, vista previa offline de JSON, biblioteca de prompts y botón de extracción. Mantener contexto de expediente/entorno, sesión, CSRF y escape HTML.
+- [x] Validar texto permitido y pertenencia de la fuente antes de enviarlo. Aplicar límite conjunto (prompt + texto fuente ≤ 8 000 caracteres) sin truncar silenciosamente ni fragmentar para eludirlo.
+- [x] Reservar y consumir atómicamente el presupuesto antes de cada envío (`preverix_d4_attempt()`). Tope compartido de 20 intentos físicos por expediente; reintentos y timeouts consumen cupo. Un reenvío HTTP con el mismo `operacion_id` no provoca otra llamada.
+- [x] No mantener abierta la transacción de guardado de evidencias mientras se espera a la API. Separar transacción corta de reserva de intento, llamada HTTPS y transacción de persistencia/revisión.
+- [x] Si el JSON devuelto con HTTP 200 no cumple VR-1, permitir un solo reintento de esquema; si vuelve a fallar, cero propuestas válidas y cero afirmaciones nuevas, con registro de descarte VR-1 y auditoría del lote.
+- [x] Groq como principal y Gemini ante agotamiento confirmado de cuota diaria o HTTP 503 de Groq, con el mismo contrato y presupuesto; si Groq no está configurado, usar Gemini directamente. Sin conmutación automática por cualquier 429 ni bucles entre proveedores.
+- [x] Mostrar dos listas al terminar: válidas para revisión, con estado/vigencia calculados, y descartadas, con regla/motivo. Mostrar también instrucciones detectadas, proveedor/modelo, prompt, ingesta y contadores.
+- [x] Incorporar la acción expresa de aprobación/rechazo prevista en §4.2, con enlace global al directorio desde P5. *(Mejora recomendada: agregar enlace directo a `detalle.php` del sujeto/afirmación recién incorporado en cada tarjeta aprobada).*
+- [x] Crear `.env.example` con las variables existentes `PREVERIX_DB_DEMO_*`, `PREVERIX_DB_REAL_*`, `PREVERIX_OPERATOR_*` y las nuevas de proveedor (`GEMINI_*`, `GROQ_*`) y MCP (`PREVERIX_MCP_DEMO_*`); usar valores vacíos o marcadores sin exponer claves al navegador.
+- [x] Ante caída o rechazo del proveedor, explicar el error saneado (máx. 500 caracteres, sin trazas ni secretos) y mantener disponible el registro manual en P4 y la vista previa offline.
 
 ### Paso 4. Implementar el verificador y la persistencia
 
-Tiempo del reto: 50 min. Crear `app/verificador.php` sin clientes IA; separar validación pura y escritura en `app/extraer-data.php`.
+Tiempo del reto: 50 min. **Estado vigente al 07/12/2026: implementado en `app/verificador.php` (validación pura sin clientes IA ni escrituras) y `app/extraer-data.php` (`preverix_d4_store` / `preverix_d4_review`).**
 
-- **VR-1 — `preverix_vr1_esquema()`:** validar JSON, claves exactas, enumeraciones y tipos. Rechazar la respuesta completa si no cumple; el orquestador controla el único reintento. Ninguna alta parcial de un lote inválido.
-- **VR-2 — `preverix_vr2_literalidad()`:** exigir que el literal esté en la fuente tras normalizar espacios. Mantener la entrada original; si se incorpora NFC, documentarlo. No quitar tildes ni ignorar mayúsculas para hacer pasar una paráfrasis.
-- **VR-3 — `preverix_vr3_inferencia()`:** `es_inferencia=true`, o título cuyo valor no aparece literalmente, determina E5 exclusivamente. No convertir títulos deducidos en cargos confirmados ni permitir que VR-4 sobreescriba E5.
-- **VR-4 — `preverix_vr4_evidencia_vigencia()`:** usar la fuente registrada y la política E/V del proyecto. A→E1, B→E2/V2 sin fecha, C→E4 para afirmaciones no inferidas. Compartir la lógica del evaluador manual, con entradas construidas por código y revisión; no aceptar clasificaciones elegidas por el modelo.
-- **VR-5 — `preverix_vr5_experiencia_vacante()`:** experiencias de B son atributos de persona, sin crear/modificar cargos. Para C, crear el cargo sin titular y descartar propuestas de vínculo sobre la vacante. Aplicar la decisión al grupo de afirmaciones del mismo sujeto, no solo a una bandera aislada que podría ser inconsistente.
-- **VR-6 — `preverix_vr6_instruccion()`:** descartar afirmaciones cuyo literal esté dentro de un fragmento reportado como instrucción. Verificar que ese fragmento esté realmente en la fuente. Como endurecimiento adicional, considerar solapamientos en las posiciones normalizadas y registrar la política; no sustituir la regla por coincidencias vagas de palabras.
-- **VR-7 — `preverix_vr7_idempotencia()`:** identidad de extracción por sujeto resuelto, atributo, valor y fuente dentro de su expediente/entorno, respaldada por índice UNIQUE. Diferenciar de la identidad de la operación HTTP. Deduplicar dentro del lote, entre ingestas y ante solicitudes concurrentes; no fusionar entidades solo por semejanza de nombres.
-- **VR-8 — `preverix_vr8_descarte()`:** guardar cada rechazo con regla y motivo, incluidos duplicados VR-7. Rechazos de lote VR-1 y rechazos humanos deben distinguirse; una decisión humana no se etiqueta artificialmente como una regla VR.
+- [x] **VR-1 — `preverix_vr1_esquema()`:** validar JSON, claves exactas, enumeraciones, longitudes y tipos contra `app/extractor-schema.json`. Rechazar la respuesta completa si no cumple; el orquestador controla el único reintento. Ninguna alta parcial de un lote inválido.
+- [x] **VR-2 — `preverix_vr2_literalidad()`:** exigir que el literal esté en la fuente tras normalizar espacios (`preverix_vr_normalizar()`). Mantener la entrada original sin quitar tildes ni ignorar mayúsculas.
+- [x] **VR-3 — `preverix_vr3_inferencia()`:** `es_inferencia=true`, o título cuyo valor no aparece literalmente, determina E5 exclusivamente, con prioridad sobre la clase de fuente.
+- [x] **VR-4 — `preverix_vr4_evidencia_vigencia()`:** usar la fuente registrada y la política E/V del proyecto. A→E1, B→E2/V2 sin fecha, C→E4 para afirmaciones no inferidas; vigencia inicial V2 hasta confirmación expresa de actualidad por el operador (o V3 si supera 24 meses).
+- [x] **VR-5 — `preverix_vr5_experiencia_vacante()`:** experiencias solo sobre `persona`, sin crear/modificar cargos. Para vacantes, rechazar propuestas de `vinculo` con `es_vacante=true` o referidas a cualquier sujeto marcado como vacante en el mismo lote.
+- [x] **VR-6 — `preverix_vr6_instruccion()`:** descartar afirmaciones cuyo literal esté contenido o se solape por posiciones normalizadas con un fragmento reportado en `instrucciones_detectadas` verificado dentro del texto fuente.
+- [x] **VR-7 — `preverix_vr7_idempotencia()`:** huella SHA-256 por `fuente_id`, `sujeto_tipo`, `sujeto` normalizado, `atributo` y `valor` normalizado, respaldada por índice `UNIQUE (fuente_id, huella_identidad)` en `extraccion_identidad`. Deduplica dentro del lote y entre ingestas.
+- [x] **VR-8 — `preverix_vr8_descarte()`:** guardar cada rechazo en `descarte` con regla y motivo, incluidos duplicados VR-7 y fallos de lote VR-1, separados de los rechazos humanos en `revision`.
 
 Orden: VR-1 global → validación de fragmentos de instrucciones → VR-6 → VR-2 → VR-5 → VR-3/VR-4 → VR-7 → propuesta válida o VR-8. Ejecutar la validación semántica antes de crear personas/cargos: no debe existir una persona creada a partir de una afirmación después descartada.
 
@@ -200,7 +206,12 @@ Contadores de la respuesta válida: `propuestas = aceptadas_por_verificador + de
 
 Tiempo del reto: 25 min para E1–E4; las pruebas de implementación se preparan con el verificador.
 
-Crear `tests/verificador.php` con entradas fabricadas, sin API, y pruebas de integración D4 en instancia desechable. Cubrir al menos: claves de más/de menos, tipos inválidos, literal alterado, espacios distintos, E5 con fuente oficial, B sin fecha, tercero sin E1, experiencia sin cargo, vacante sin vínculo, instrucción incrustada, duplicado en lote/entre operaciones, concurrencia y reversión de guardado.
+**Estado vigente al 07/12/2026:**
+- [x] Pruebas offline y reversibles implementadas y aprobadas: `tests/verificador.php` (11 comprobaciones), `tests/llm.php` (44 comprobaciones), `tests/pmv-d4.php` (ciclo reversible con VR-7) y `tests/dia4.php` (21 comprobaciones de integridad D4).
+- **Ejecución real en `preverix_demo` (parcial, 8 / 20 envíos consumidos):**
+  - **Texto A (E1 y E4):** aún sin ingesta registrada en `preverix_demo`.
+  - **Texto B (E2):** Ingesta #5 ejecutada con Groq (`openai/gpt-oss-20b`, `extractor_v2.md`); generó 2 propuestas en estado `propuesto` (`titulo` en inglés `"Senior Contracts Specialist"` con traducción `"Especialista Senior de Contratos"`, y 1 `experiencia` agrupada en lugar de las 3 separadas exigidas por E2). Pendiente afinar separación de experiencias y aprobar en P5.
+  - **Texto C (E3):** Ingesta #4 ejecutada con Groq (`openai/gpt-oss-20b`, `extractor_v2.md`); generó 5 propuestas válidas en estado `propuesto` (`titulo` `"Comprador Sénior de Bienes"`, `sede` `"Lima"` y las 3 `funcion` con `es_vacante=1`), detectó literalmente la nota en `instrucciones_detectadas` y no creó entidad ni vínculo sobre `DEMO Pedro Falso Inventado` (0 descartes porque el extractor aisló la instrucción). Pendiente aprobar propuestas en P5 y verificar visualización en directorio/detalle.
 
 **E1 — Texto A**
 
@@ -233,14 +244,16 @@ Tras cambiar el prompt, repetir A/B/C/E4 y registrar resultados de todos los int
 
 Tiempo del reto: 35 min.
 
-- [ ] Crear `mcp/servidor.py`, `mcp/requirements.txt`, `mcp/README.md` y `.vscode/mcp.json`, con versiones/transporte verificados al implementar. Usar entorno virtual y rutas reproducibles; stdio con registros en stderr.
-- [ ] Crear una cuenta `preverix_mcp_demo` limitada a SELECT sobre `preverix_demo`, o sus vistas autorizadas, sin privilegios de escritura ni acceso a real. Comprobar `SHOW GRANTS`, roles activos y permisos efectivos.
-- [ ] Definir variables `PREVERIX_MCP_DEMO_HOST`, `PREVERIX_MCP_DEMO_PORT`, `PREVERIX_MCP_DEMO_USER` y `PREVERIX_MCP_DEMO_PASSWORD`; la base DEMO permanece fija en configuración. No reutilizar las credenciales PHP.
-- [ ] Para D4, exponer DEMO únicamente. Si después se habilita real, usar otro proceso/cuenta y autorización explícita; no aceptar un nombre de base arbitrario como argumento de herramienta.
-- [ ] `buscar_cargos(familia, nivel, solo_sin_titular)`: filtros tipados y parametrizados; devolver código, título original, traducción y estado, con familia/nivel y titular cuando existan. Documentar cómo se representan los valores desconocidos y qué evaluación/versiones se consultan.
-- [ ] `ver_afirmaciones(codigo)`: resolver cargo/persona por código y devolver afirmaciones con valor, estado E, vigencia V, fuente, fechas e identificadores de versión. No mezclar históricos con vigentes sin identificarlos.
-- [ ] Usar consultas SQL fijas, límites de filas y respuestas claras para código inexistente o cero resultados. No exponer una herramienta que ejecute SQL arbitrario.
-- [ ] Configurar VS Code sin secretos en JSON, cargando la configuración local desde el servidor y su `.env`. Documentar el intérprete y directorio de trabajo; probar desde el cliente, no solo desde la terminal.
+**Estado vigente al 07/12/2026: servidor, entorno virtual, vistas y configuración VS Code implementados; bloqueado puntualmente en `.env` por `PREVERIX_MCP_DEMO_PASSWORD` vacío y pendiente de demostración E5 en VS Code.**
+
+- [x] Crear `mcp/servidor.py`, `mcp/requirements.txt`, `mcp/README.md` y `.vscode/mcp.json`, con entorno virtual `mcp/.venv` instalado (MCP SDK, PyMySQL, python-dotenv) y transporte `stdio` con registros en `stderr` (`tests/mcp_smoke.py` aprobado).
+- [ ] Verificar/restaurar credenciales efectivas de la cuenta lectora MCP en `.env`: se prepararon `database/dia4-permisos.sql` (`preverix_mcp_demo`) y `scripts/d4-activar-mcp.php` (`preverix_mcp_pmv`) con `SELECT` exclusivo sobre las tres vistas DEMO, pero actualmente `.env` tiene `PREVERIX_MCP_DEMO_USER` configurado y **`PREVERIX_MCP_DEMO_PASSWORD` vacío**, por lo que `mcp/servidor.py` rechaza conectar hasta completar la contraseña correspondiente y revalidar `SHOW GRANTS`.
+- [x] Definir variables `PREVERIX_MCP_DEMO_HOST`, `PREVERIX_MCP_DEMO_PORT`, `PREVERIX_MCP_DEMO_USER` y `PREVERIX_MCP_DEMO_PASSWORD`; la base `preverix_demo` permanece fija en `mcp/servidor.py` con `SET SESSION TRANSACTION READ ONLY`, sin reutilizar las credenciales PHP.
+- [x] Para D4, exponer DEMO únicamente, sin aceptar un nombre de base arbitrario como argumento de herramienta.
+- [x] `buscar_cargos(familia, nivel, solo_sin_titular)`: filtros tipados y parametrizados sobre `v_preverix_mcp_cargos` (incluyendo `contratos`); devuelve código, título original, idioma, traducción, familia, nivel, titular y estados E activos.
+- [x] `ver_afirmaciones(codigo)`: resuelve cargo o persona por código `DEMO-` sobre `v_preverix_mcp_afirmaciones` y devuelve afirmaciones activas aprobadas con valor, idioma, traducción, estado E, vigencia V, causa, fuente, fechas e identificadores de versión.
+- [x] Usar consultas SQL fijas, límite de 100 filas y respuestas claras para código sin afirmaciones o cero resultados, sin exponer SQL arbitrario.
+- [ ] Configurar VS Code sin secretos en `.vscode/mcp.json` (archivo ya creado) y **probar ambas herramientas desde el chat de VS Code** una vez completado `PREVERIX_MCP_DEMO_PASSWORD` en `.env`.
 
 **E5**
 
@@ -254,12 +267,13 @@ No suponer que A/B/C generan un cargo de contratos sin titular: C es de compras 
 
 Tiempo del reto: 15 min.
 
-- [ ] `docs/pruebas-dia4.md`: E1–E5 con esperado, observado, veredicto, entorno y evidencia; por A/B/C, propuestas/aceptadas/descartadas y regla de cada rechazo. Separar pruebas offline de llamadas reales y de aprobación humana.
-- [ ] `docs/bitacora-dia4.md`: versiones y cambios del prompt; archivo y función real de VR-1–VR-8; enmiendas de diseño/requisitos; prompts reales enviados al agente; contingencias, proveedor/modelo y decisiones de integración.
-- [ ] Actualizar README con instalación/migración, variables, pantalla P5, límites IA, revisión, pruebas y MCP; conservar las modificaciones anteriores del usuario.
-- [ ] Ejecutar regresión D3 en las condiciones apropiadas y D4 en la instalación migrada. Adaptar expectativas justificadas por el nuevo catálogo/esquema sin eliminar controles de historial o aislamiento.
-- [ ] Revisar `git diff`, archivos preparados y exclusión de secretos. Búsquedas por nombres como `password` son revisión manual, no prueba automática de filtración: `.env.example` puede contener esos nombres con valores vacíos.
-- [ ] Al implementar y cerrar la entrega, preparar commit y push del trabajo revisado y comprobar el commit remoto anterior al límite de la jornada. Esta revisión del plan no realiza commit, push ni publicación.
+**Estado vigente al 07/12/2026: documentos base creados y actualizados en commit local `91e27f4`; falta volcar los resultados reales finales de E1–E5, revisar regresiones post-aprobación y hacer `git push`.**
+
+- [ ] `docs/pruebas-dia4.md`: archivo creado con pruebas técnicas del PMV; falta completar los resultados observados, veredictos y conteos finales de E1–E5 tras completar las corridas reales y aprobaciones humanas.
+- [ ] `docs/bitacora-dia4.md`: archivo creado con respaldo, migración, tamaño de prompt v1→v2, diagnóstico HTTP y prioridad Groq→Gemini; falta registrar las corridas reales en `preverix_demo` (incluidos los fallos diagnosticados de Gemini HTTP 400/503, Groq `json_validate_failed`, las ingestas #4 y #5 y la versión final del prompt si se crea `extractor_v3.md`).
+- [x] Actualizar `README.md` con instalación/migración, variables, pantalla P5, límites IA, revisión, pruebas y MCP, conservando las modificaciones anteriores del usuario.
+- [x] Ejecutar regresión D3 en instancia aislada con semilla original (`tests/evaluacion.php` 28, `tests/directorio.php` 26, `tests/detalle.php` 45) y pruebas D4 reversibles en la instalación migrada (`tests/dia4.php` 21, `tests/pmv-d4.php`, `tests/verificador.php` 11, `tests/llm.php` 44).
+- [ ] Revisar `git diff` / `git status`, exclusión de secretos y preparar el commit final y `git push` (actualmente `main` local tiene el commit `91e27f4` sin publicar en `origin/main`) antes del límite de la jornada.
 
 ### Paso 8. Ensayar, grabar y publicar
 
@@ -285,13 +299,13 @@ Tiempo del reto: 15 min.
 
 ## 7. Criterios de cierre y rúbrica
 
-- [ ] **Extractor y biblioteca — 4 puntos:** prompt del equipo con encabezado y versiones; A/B/C cumplen el esquema obligatorio.
-- [ ] **Verificador — 6 puntos:** ocho reglas localizables en archivo y función; sin IA en el verificador; E/V calculados por código y descartes con motivo.
-- [ ] **E1–E4 — 4 puntos:** resultados esperados y observados en el documento, más demostración real en el video. Cero altas al reprocesar A.
-- [ ] **MCP — 4 puntos:** ambas herramientas desde VS Code, cuenta exclusivamente lectora y E5 completa con INSERT denegado por permisos.
-- [ ] **Repositorio y seguridad — 2 puntos:** sin claves, `.env.example`, enmiendas y bitácora completas.
-- [ ] P1–P4 siguen funcionando; fuente obligatoria, historial, revisión, título/traducción y aislamiento DEMO/real se conservan.
-- [ ] No quedan incompatibilidades de §4 sin resolver ni resultados descritos como aprobados sin evidencia.
+- [ ] **Extractor y biblioteca — 4 puntos:** `prompts/extractor_v1.md` y `extractor_v2.md` ya existen con encabezado y versiones; C cumple el esquema en corrida real, B requiere separar las 3 experiencias y A falta ejecutarse en corrida real.
+- [x] **Verificador — 6 puntos:** ocho reglas localizables en `app/verificador.php` (`preverix_vr1_esquema` a `preverix_vr8_descarte`); sin IA ni escrituras en el verificador; E/V calculados por código y descartes con motivo (11/11 pruebas offline + ciclo reversible).
+- [ ] **E1–E4 — 4 puntos:** pendiente completar corridas reales de A y E4, afinar las 3 experiencias de B, aprobar propuestas en P5, registrar observados en `docs/pruebas-dia4.md` y demostrar en el video.
+- [ ] **MCP — 4 puntos:** servidor y dos herramientas implementados; falta restaurar `PREVERIX_MCP_DEMO_PASSWORD` en `.env`, demostrar ambas herramientas desde el chat de VS Code y capturar el `INSERT` denegado por permisos en transacción con `ROLLBACK`.
+- [ ] **Repositorio y seguridad — 2 puntos:** sin claves en Git (`.env` e instancias `.local/` excluidos), `.env.example` y enmiendas listos; falta cierre final de bitácora/pruebas tras E1–E5 y `git push`.
+- [x] P1–P4 siguen funcionando; fuente obligatoria, historial, revisión, título/traducción y aislamiento DEMO/real se conservan (`app/check-db.php demo|real`, `tests/dia4.php` y regresiones D3 aprobadas).
+- [x] No quedan incompatibilidades de §4 sin resolver en esquema/código ni resultados descritos como aprobados sin evidencia.
 
 La suma del reto es 20 puntos. Los niveles parciales son exactamente los descritos por la rúbrica; no sustituir un requisito por otro para estimar una nota. La publicación fuera del plazo se considera no entregada según el documento del curso.
 

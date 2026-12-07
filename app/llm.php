@@ -73,7 +73,7 @@ function preverix_llm_redact(string $message, array $settings, string $prompt, s
     ];
     $message = preg_replace($patterns, '[DATO OMITIDO]', $message) ?? '[detalle omitido]';
     // Conservar rutas técnicas entre comillas; omitir valores libres que podrían ser datos.
-    $technical = '~\A(?:generationConfig|generation_config|responseJsonSchema|response_json_schema|responseMimeType|response_mime_type|systemInstruction|contents|parts|text|model|properties|items|required|type|enum|maxItems|minItems|minLength|maxLength|additionalProperties|afirmaciones|instrucciones_detectadas|sujeto_tipo|sujeto|atributo|valor|texto_literal|idioma|traduccion_es|es_inferencia|es_vacante)(?:\.[A-Za-z0-9_$-]+|\[[0-9]+\])*\z~D';
+    $technical = '~\A(?:generationConfig|generation_config|responseJsonSchema|response_json_schema|responseMimeType|response_mime_type|response_format|json_schema|failed_generation|reasoning_effort|max_completion_tokens|temperature|systemInstruction|contents|parts|text|model|properties|items|required|type|enum|maxItems|minItems|minLength|maxLength|additionalProperties|afirmaciones|instrucciones_detectadas|sujeto_tipo|sujeto|atributo|valor|texto_literal|idioma|traduccion_es|es_inferencia|es_vacante)(?:\.[A-Za-z0-9_$-]+|\[[0-9]+\])*\z~D';
     $message = preg_replace_callback('~(["\x27\x60])(.+?)\1~u',
         static fn(array $match): string => preg_match($technical, $match[2]) ? $match[0] : '[VALOR OMITIDO]', $message) ?? '[detalle omitido]';
     return $message;
@@ -145,6 +145,61 @@ function preverix_llm_prompt(string $version): string
     return $text;
 }
 
+/**
+ * Proyecta el esquema estructural enviado a los motores de constrained decoding (Groq strict y Gemini)
+ * sin restricciones de cardinalidad/longitud (maxItems/minLength/maxLength) que provocan rechazos HTTP 400;
+ * PHP conserva la validación íntegra y estricta contra extractor-schema.json en preverix_vr1_esquema().
+ */
+function preverix_llm_wire_schema(array $schema): array
+{
+    $projected = [];
+    foreach (['type', 'required', 'enum', 'additionalProperties'] as $key) {
+        if (array_key_exists($key, $schema)) {
+            $projected[$key] = $schema[$key];
+        }
+    }
+    if (isset($schema['properties']) && is_array($schema['properties'])) {
+        $projected['properties'] = [];
+        foreach ($schema['properties'] as $prop => $child) {
+            $projected['properties'][$prop] = is_array($child) ? preverix_llm_wire_schema($child) : $child;
+        }
+    }
+    if (isset($schema['items']) && is_array($schema['items'])) {
+        $projected['items'] = preverix_llm_wire_schema($schema['items']);
+    }
+    return $projected;
+}
+
+function preverix_llm_gemini_schema(array $schema): array
+{
+    return preverix_llm_wire_schema($schema);
+}
+
+function preverix_llm_groq_payload(string $model, string $prompt, string $data, array $wireSchema): array
+{
+    $body = [
+        'model' => $model,
+        'temperature' => 0,
+        'max_completion_tokens' => 4096,
+        'messages' => [
+            ['role' => 'system', 'content' => $prompt],
+            ['role' => 'user', 'content' => $data],
+        ],
+        'response_format' => [
+            'type' => 'json_schema',
+            'json_schema' => [
+                'name' => 'preverix_extractor',
+                'strict' => true,
+                'schema' => $wireSchema,
+            ],
+        ],
+    ];
+    if (str_starts_with($model, 'openai/gpt-oss-')) {
+        $body['reasoning_effort'] = 'low';
+    }
+    return $body;
+}
+
 function preverix_llm_call(array $settings, string $provider, string $prompt, string $text): string
 {
     $prefix = strtoupper($provider);
@@ -154,6 +209,7 @@ function preverix_llm_call(array $settings, string $provider, string $prompt, st
         throw new InvalidArgumentException("Configure {$prefix}_API_KEY y {$prefix}_MODEL en el .env local.");
     }
     $schema = json_decode(file_get_contents(__DIR__ . '/extractor-schema.json'), true, 64, JSON_THROW_ON_ERROR);
+    $wireSchema = preverix_llm_wire_schema($schema);
     // El texto de terceros viaja separado del prompt del equipo.
     $data = json_encode(['texto_fuente' => $text], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     if ($provider === 'gemini') {
@@ -161,12 +217,11 @@ function preverix_llm_call(array $settings, string $provider, string $prompt, st
         $headers = ['Content-Type: application/json', 'x-goog-api-key: ' . $key];
         $body = ['systemInstruction' => ['parts' => [['text' => $prompt]]],
             'contents' => [['role' => 'user', 'parts' => [['text' => $data]]]],
-            'generationConfig' => ['responseMimeType' => 'application/json', 'responseJsonSchema' => $schema]];
+            'generationConfig' => ['responseMimeType' => 'application/json', 'responseJsonSchema' => $wireSchema]];
     } elseif ($provider === 'groq') {
         $url = 'https://api.groq.com/openai/v1/chat/completions';
         $headers = ['Content-Type: application/json', 'Authorization: Bearer ' . $key];
-        $body = ['model' => $model, 'messages' => [['role' => 'system', 'content' => $prompt], ['role' => 'user', 'content' => $data]],
-            'response_format' => ['type' => 'json_schema', 'json_schema' => ['name' => 'preverix_extractor', 'strict' => true, 'schema' => $schema]]];
+        $body = preverix_llm_groq_payload($model, $prompt, $data, $wireSchema);
     } else { throw new InvalidArgumentException('Proveedor no admitido.'); }
     $curl = curl_init($url);
     curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_HTTPHEADER => $headers,
