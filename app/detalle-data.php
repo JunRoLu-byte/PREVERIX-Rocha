@@ -89,8 +89,10 @@ function preverix_detail_load(PDO $pdo, array $case, array $request): array
     $versions = $read('SELECT a.id AS afirmacion_id, a.atributo, a.naturaleza, a.vinculo_id,
             a.codigo_demo AS afirmacion_demo, v.id, v.numero_version, v.valor, v.fragmento,
             v.fecha_efectiva_atributo, v.fecha_fin_atributo, v.autor, v.fecha_creacion, v.motivo,
-            v.version_anterior_id, v.codigo_demo, v.es_activa, v.es_historica',
-        ' JOIN v_afirmacion_version_historial v ON v.afirmacion_id = a.id',
+            v.version_anterior_id, v.codigo_demo, v.es_activa, v.es_historica,
+            metadata.idioma, metadata.traduccion_es',
+        ' JOIN v_afirmacion_version_historial v ON v.afirmacion_id = a.id
+          JOIN afirmacion_version metadata ON metadata.id=v.id',
         ' ORDER BY a.atributo, a.id, v.numero_version DESC');
     $sources = $read('SELECT v.id AS version_id, f.id, f.url_o_documento, f.tipo, f.autor,
             f.seccion, f.fecha_dato, f.fecha_consulta, f.fecha_tipo, f.codigo_demo,

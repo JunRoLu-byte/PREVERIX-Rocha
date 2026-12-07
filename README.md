@@ -1,6 +1,20 @@
 # PREVERIX · Rocha Luna
 
-**Estado del proyecto.** P1–P4 implementadas. V1–V5 pasaron en orden en una copia DEMO aislada, con comprobaciones separadas de interfaz y SQL. P4 conserva el historial y controla reenvíos y conflictos. La instalación existente requiere aplicar los permisos adicionales de P4 con una cuenta administradora. [Evidencia P4](docs/p4-validacion.md).
+## Motor de IA D4
+
+El PMV incorpora [Extraer afirmaciones](http://127.0.0.1:8000/extraer.php?entorno=demo): registro/selección de fuentes, ejemplos A/B/C, biblioteca versionada del prompt del equipo, Gemini con JSON estructurado, verificador PHP, descartes y aprobación humana antes de incorporar al directorio. La vista previa de JSON no usa API ni guarda propuestas.
+
+Para usarlo, inicie sesión y abra «Extraer afirmaciones» en el menú. Guarde el prompt escrito por el equipo y configure `GROQ_API_KEY` y `GROQ_MODEL` en el `.env` existente, según [.env.example](.env.example). Groq es el proveedor principal; Gemini se usa como respaldo ante agotamiento confirmado de cuota o HTTP 503 de Groq. Si Groq no está configurado, Gemini se usa directamente. Las claves se usan solo en el servidor. El presupuesto compartido es de 20 envíos físicos por expediente; cada operación permite hasta dos envíos, incluido el reintento de esquema o la contingencia.
+
+Una instalación D3 necesita `database/migrations/dia4_001.sql` una sola vez por base y los permisos D4 correspondientes. Para el PMV DEMO, [dia4-permisos-pmv.sql](database/dia4-permisos-pmv.sql) habilita las escrituras específicas de la cuenta PHP existente. [dia4_002_mcp.sql](database/migrations/dia4_002_mcp.sql) extiende únicamente las vistas de lectura DEMO. No importar otra vez la semilla sobre una instalación con datos. Los scripts se ejecutan con la cuenta de migración, no con PHP.
+
+Las propuestas válidas quedan pendientes de revisión. «Aceptar e incorporar» crea fuente vinculada, versión, evaluación E/V y revisión de forma atómica; el botón de rechazo conserva la propuesta. Para vínculos, el operador identifica persona y cargo/unidad a partir del fragmento. Las inferencias requieren bases versionadas y razonamiento. La ausencia de fecha conserva V2; una fecha reciente por sí sola no acredita actualidad.
+
+El servidor MCP se instala y conecta siguiendo [mcp/README.md](mcp/README.md); su configuración VS Code está en `.vscode/mcp.json`. Usa una cuenta propia con SELECT sobre tres vistas, distinta de PHP. [scripts/d4-activar-mcp.php](scripts/d4-activar-mcp.php) prepara las vistas/cuenta local con el perfil administrativo existente y guarda el secreto solo en `.env`; no usarlo para migrar D3.
+
+Las comprobaciones rápidas y las pruebas académicas aún pendientes se distinguen en [pruebas-dia4.md](docs/pruebas-dia4.md). El prompt del equipo y la configuración Gemini son necesarios para demostrar extracción IA real; no están sustituidos por respuestas simuladas.
+
+**Estado del proyecto.** P1–P4 implementadas: ficha, directorio, detalle y registro/corrección de afirmaciones. P4 conserva el historial y controla reenvíos y conflictos. Para levantar el núcleo manual desde cero, sigue [Instalación reproducible](#instalación-reproducible). Si ya tienes una instalación con datos, consulta [P4](#p4--registrar-o-corregir-afirmaciones) para aplicar sus permisos adicionales.
 
 El plan contiene **57 tareas en 24 oleadas**, con implementación y verificación previstas para **107 criterios y 8 invariantes**. El progreso verificado y los casos que necesitan aclaración están en el [plan de tareas](.kiro/specs/preverix-pmv/tasks.md) y el [cierre de la revisión documental](.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
 
@@ -36,7 +50,7 @@ El plan contiene **57 tareas en 24 oleadas**, con implementación y verificació
 
 ## Entorno previsto y pendientes
 
-El núcleo manual requiere PHP y MySQL; MySQL es el motor definido para el proyecto. La conexión PDO se verificó con una instancia temporal de MySQL Community Server 8.4.13; configura y comprueba el `.env` de tu instalación antes de ejecutar el PMV. El XAMPP local detectado también incorpora MariaDB 10.4.32, que no es equivalente ni se acepta como sustituto de MySQL. Las credenciales de DEMO y real se configuran por separado en `.env`. Todo registro simulado debe tener `codigo_demo` con prefijo `DEMO-`; `es_demo` por sí solo no lo identifica. La configuración de MCP, n8n y los proveedores de IA solo se requiere en los recorridos que los usan. Gemini es el proveedor principal y Groq se reserva para el agotamiento confirmado de cuota o tokens. [Configuración y políticas técnicas](.kiro/steering/tech.md).
+El núcleo manual requiere PHP y MySQL; MySQL es el motor definido para el proyecto. La conexión PDO se verificó con una instancia temporal de MySQL Community Server 8.4.13; configura y comprueba el `.env` de tu instalación antes de ejecutar el PMV. El XAMPP local detectado también incorpora MariaDB 10.4.32, que no es equivalente ni se acepta como sustituto de MySQL. Las credenciales de DEMO y real se configuran por separado en `.env`. Todo registro simulado debe tener `codigo_demo` con prefijo `DEMO-`; `es_demo` por sí solo no lo identifica. La configuración de MCP, n8n y los proveedores de IA solo se requiere en los recorridos que los usan. Groq es el proveedor principal y Gemini el respaldo ante agotamiento confirmado de cuota o HTTP 503 de Groq. [Configuración y políticas técnicas](.kiro/steering/tech.md).
 
 - Confirmar las versiones de MySQL, PHP, Python y SDK MCP, comprobar el transporte n8n–MCP y calificar los modelos por componente. [Bloqueos del plan](.kiro/specs/preverix-pmv/tasks.md#bloqueos-del-plan).
 - Resolver las precisiones de diseño pendientes y actualizar las tablas A y B de validación con evidencia verificable. [Cierre de la revisión documental](.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental) · [Registro de validación](docs/validacion.md).
@@ -44,51 +58,174 @@ El núcleo manual requiere PHP y MySQL; MySQL es el motor definido para el proye
 
 Mantén los respaldos de bases, exportaciones con datos reales y demás material local fuera de Git. Si se guardan dentro del proyecto, usa `.local/`. Guarda los secretos de n8n en su almacén local de credenciales.
 
-## Conexión PDO del núcleo manual
+## Instalación reproducible
 
-Usa PHP con `pdo_mysql` y MySQL Server 8.0.16 o posterior. Instala `database/schema.sql` con una cuenta de migración separada y carga `database/seed.sql` solo en `preverix_demo`. Crea usuarios de aplicación diferentes, cada uno limitado a su propia base. El diagnóstico requiere lectura de sus tablas.
+Este procedimiento instala el núcleo manual P1–P4 en Windows con PowerShell. No requiere Composer, Node.js, Python, MCP, n8n ni claves de IA. Ejecuta los comandos de terminal desde la raíz del repositorio; los bloques `sql` se ejecutan dentro del cliente `mysql`.
 
-1. Define las credenciales locales con dos cuentas MySQL independientes, una para cada base.
-2. Crea `.env` en la raíz del repositorio (ya está excluido de Git) con los valores siguientes; sustituye los usuarios y contraseñas por los que creó el administrador:
+La carga inicial requiere una instancia MySQL donde **no existan `preverix_demo` ni `preverix_real`**. El esquema y la semilla son para una instalación nueva y no constituyen una migración. Si ya existen datos, conserva esa instalación y prepara otra instancia para reproducir la carga y las pruebas; no vuelvas a importar estos archivos sobre ella.
 
-   ```dotenv
-   PREVERIX_DB_DEMO_HOST=127.0.0.1
-   PREVERIX_DB_DEMO_PORT=3306
-   PREVERIX_DB_DEMO_USER=preverix_php_demo
-   PREVERIX_DB_DEMO_PASSWORD=CAMBIAR_POR_SECRETO_LOCAL
-   PREVERIX_DB_REAL_HOST=127.0.0.1
-   PREVERIX_DB_REAL_PORT=3306
-   PREVERIX_DB_REAL_USER=preverix_php_real
-   PREVERIX_DB_REAL_PASSWORD=CAMBIAR_POR_OTRO_SECRETO_LOCAL
-   ```
+### 1. Preparar los requisitos y descargar el proyecto
 
-   Los nombres de las bases están fijados en [config.example.php](app/config.example.php): `demo` solo conecta a `preverix_demo` y `real` solo a `preverix_real`. La plantilla no contiene credenciales. Configura el `DocumentRoot` de Apache en `app/`, no en la raíz del repositorio, para mantener `.env` fuera del alcance HTTP; el `.htaccess` también deniega servir archivos `.env`.
-3. Comprueba los requisitos de PHP y ejecuta cada entorno por separado:
+- Git para clonar, o una copia ZIP del repositorio descomprimida.
+- PHP **8.2 o posterior**, con `PDO`, `pdo_mysql`, `mbstring` y `session` habilitados. El entorno registrado usa PHP CLI 8.2.12 de XAMPP.
+- MySQL Community Server **8.0.16 o posterior** y su cliente `mysql`, capaz de interpretar `DELIMITER`. El entorno registrado usa MySQL 8.4.13. La cuenta administradora debe poder crear bases, tablas, vistas, disparadores y usuarios, y conceder permisos.
+- Un navegador y los puertos locales 3306 para MySQL y 8000 para PHP, o los puertos alternativos que configures.
 
-   ```powershell
-   php -m
-   php app/check-db.php demo
-   php app/check-db.php real
-   ```
+XAMPP puede proporcionar PHP. Su servicio de base de datos puede ser MariaDB: **MariaDB no es compatible con esta instalación**. Inicia el servicio de MySQL Community Server instalado por separado y comprueba su puerto. Para el servidor PHP incluido no necesitas iniciar Apache.
 
-   `pdo_mysql` debe aparecer en los módulos. El diagnóstico no escribe datos: informa versión/distribución del servidor, base seleccionada, UTC y claves foráneas; prueba que cada usuario no acceda a la otra base; recupera con parámetros preparados el expediente DEMO activo y confirma que todas las tablas de `preverix_real` estén vacías. Usa `demo` y `real` como argumentos exactos. Un fallo detiene ese diagnóstico con un mensaje sin DSN, contraseña ni detalle del driver.
+```powershell
+git clone https://github.com/JunRoLu-byte/PREVERIX-Rocha.git preverix
+Set-Location preverix
+```
+
+Si `php` o `mysql` no están en el PATH, agrega sus carpetas solo a la sesión actual de PowerShell; adapta las rutas a tu equipo:
+
+```powershell
+$env:Path = 'C:\xampp\php;C:\Program Files\MySQL\MySQL Server 8.4\bin;' + $env:Path
+php --version
+php --ini
+php -m
+mysql --version
+```
+
+`php --ini` identifica el `php.ini` que debes editar. Habilita `extension=pdo_mysql` y `extension=mbstring` si faltan en `php -m`; vuelve a comprobar los módulos y reinicia el servidor PHP si ya estaba abierto. Usa ese mismo ejecutable PHP para los diagnósticos y para servir la aplicación.
+
+### 2. Crear las bases y cargar la semilla DEMO
+
+Abre el cliente con una cuenta administradora o de migración, distinta de las cuentas PHP. `--password` solicita su contraseña sin incluirla en el comando. Si el servidor usa otro puerto, reemplaza `3306` aquí y en el `.env` del paso 4.
+
+```powershell
+mysql --host=127.0.0.1 --port=3306 --user=root --password --default-character-set=utf8mb4
+```
+
+Primero comprueba el servidor y la ausencia de las dos bases:
+
+```sql
+SELECT VERSION(), @@version_comment, @@port;
+SELECT SCHEMA_NAME FROM information_schema.SCHEMATA
+WHERE SCHEMA_NAME IN ('preverix_demo', 'preverix_real');
+```
+
+La primera consulta debe identificar MySQL y la segunda devolver cero filas. Si aparecen las bases, detén la instalación en esa instancia. En una instancia nueva, ejecuta **en este orden** y comprueba que no haya errores antes de continuar:
+
+```sql
+SOURCE database/schema.sql;
+SOURCE database/seed.sql;
+```
+
+`schema.sql` crea las dos bases, sus tablas, vistas, restricciones y disparadores. `seed.sql` inserta únicamente en `preverix_demo`; `preverix_real` queda con su esquema y sin filas. Mantén activas las claves foráneas y las restricciones. Si una importación falla, corrige la causa y repite en una instancia nueva: una importación parcial no equivale a una instalación completa.
+
+`SOURCE` resuelve estas rutas desde la carpeta donde abriste `mysql`. Si el cliente no encuentra los archivos, usa la ruta absoluta con `/`, por ejemplo `SOURCE C:/proyectos/preverix/database/schema.sql;`.
+
+### 3. Crear las cuentas PHP y conceder los permisos de P1–P4
+
+En la misma sesión administradora, sustituye los dos valores `CAMBIAR_...` por contraseñas locales distintas. Conserva los usuarios y el host del ejemplo para que coincidan con el archivo de permisos P4 y con el `.env`:
+
+```sql
+CREATE USER 'preverix_php_demo'@'127.0.0.1'
+    IDENTIFIED BY 'CAMBIAR_POR_SECRETO_DEMO';
+CREATE USER 'preverix_php_real'@'127.0.0.1'
+    IDENTIFIED BY 'CAMBIAR_POR_SECRETO_REAL';
+
+GRANT SELECT ON preverix_demo.* TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.expediente TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.expediente_version TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.celda_matriz TO 'preverix_php_demo'@'127.0.0.1';
+GRANT UPDATE (version_activa_id) ON preverix_demo.expediente TO 'preverix_php_demo'@'127.0.0.1';
+
+GRANT SELECT ON preverix_real.* TO 'preverix_php_real'@'127.0.0.1';
+GRANT INSERT ON preverix_real.expediente TO 'preverix_php_real'@'127.0.0.1';
+GRANT INSERT ON preverix_real.expediente_version TO 'preverix_php_real'@'127.0.0.1';
+GRANT INSERT ON preverix_real.celda_matriz TO 'preverix_php_real'@'127.0.0.1';
+GRANT UPDATE (version_activa_id) ON preverix_real.expediente TO 'preverix_php_real'@'127.0.0.1';
+
+SOURCE database/p4-permisos.sql;
+
+SHOW GRANTS FOR 'preverix_php_demo'@'127.0.0.1';
+SHOW GRANTS FOR 'preverix_php_real'@'127.0.0.1';
+EXIT;
+```
+
+Cada cuenta lee solo su base y escribe únicamente en las tablas/columnas autorizadas. P4 agrega inserción en sus seis tablas y actualización del puntero de `afirmacion`; no concede modificación ni eliminación del historial. Si eliges otros usuarios o hosts, adapta también [p4-permisos.sql](database/p4-permisos.sql) antes de ejecutarlo.
+
+### 4. Configurar la base y el operador en `.env`
+
+De vuelta en PowerShell, genera el hash de la contraseña que usarás para entrar a PREVERIX. Ejecuta el comando, escribe la contraseña y pulsa Enter:
+
+```powershell
+php -r 'echo password_hash(rtrim(fgets(STDIN), PHP_EOL), PASSWORD_DEFAULT), PHP_EOL;'
+```
+
+Crea un archivo llamado exactamente `.env` en la raíz, junto a `README.md`, guardado como UTF-8 sin BOM. Copia la plantilla completa y reemplaza las contraseñas por las creadas en el paso 3 y el hash por la salida del comando anterior. `admin` es el usuario de la interfaz; su contraseña es la que acabas de convertir en hash, independiente de las cuentas MySQL.
+
+```dotenv
+PREVERIX_DB_DEMO_HOST=127.0.0.1
+PREVERIX_DB_DEMO_PORT=3306
+PREVERIX_DB_DEMO_USER=preverix_php_demo
+PREVERIX_DB_DEMO_PASSWORD=CAMBIAR_POR_SECRETO_DEMO
+PREVERIX_DB_REAL_HOST=127.0.0.1
+PREVERIX_DB_REAL_PORT=3306
+PREVERIX_DB_REAL_USER=preverix_php_real
+PREVERIX_DB_REAL_PASSWORD=CAMBIAR_POR_SECRETO_REAL
+PREVERIX_OPERATOR_USER=admin
+PREVERIX_OPERATOR_PASSWORD_HASH=PEGAR_AQUI_EL_HASH_COMPLETO
+```
+
+Usa una clave por línea y sin comentarios al final del valor. Conserva el hash completo, incluidos sus signos `$`; no guardes la contraseña del operador en texto plano. `.env` y `.local/` están excluidos de Git. La aplicación lee directamente este archivo; no necesitas copiar ni renombrar [config.example.php](app/config.example.php). Las bases están fijadas allí: `demo` selecciona `preverix_demo` y `real` selecciona `preverix_real`.
+
+### 5. Comprobar la instalación antes de usarla
+
+```powershell
+php app/check-db.php demo
+php app/check-db.php real
+php tests/evaluacion.php
+php tests/directorio.php
+php tests/detalle.php
+```
+
+Ejecuta cada comando por separado y verifica su código de salida con `$LASTEXITCODE`: debe ser `0`. Los diagnósticos de base deben terminar con `Comprobación de solo lectura completada.` y las pruebas, con su mensaje de comprobaciones correctas.
+
+El diagnóstico verifica MySQL, la base seleccionada, UTC, claves foráneas, consultas preparadas y que cada cuenta tenga denegado el acceso a la otra base. En DEMO debe encontrar el expediente activo de **Minera Las Bambas, Perú**; en real debe confirmar **20 tablas sin filas**. El directorio inicial contiene **10 cargos y 8 personas**.
+
+Estas comprobaciones no escriben datos. Las pruebas de directorio y detalle presuponen la semilla original y la base real vacía: ejecútalas antes de registrar o corregir datos desde la interfaz. Si después cambias una evaluación DEMO, sus resultados esperados pueden dejar de coincidir. El diagnóstico de real también dejará de indicar una base limpia cuando crees allí el primer expediente; no borres datos para hacer pasar esa comprobación.
+
+### 6. Iniciar la aplicación e ingresar
+
+Desde la raíz, ejecuta:
+
+```powershell
+.\Iniciar.bat
+```
+
+[Iniciar.bat](Iniciar.bat) busca PHP primero en `C:\xampp\php\php.exe` y luego en el PATH, comprueba PHP 8.2 y sus extensiones, crea `.local/sessions`, sirve únicamente `app/` y abre la ficha DEMO. Requiere que MySQL ya esté iniciado y configurado. Pulsa Ctrl+C en la consola para detener PHP.
+
+Para elegir explícitamente el PHP de tu PATH e iniciar manualmente, usa como alternativa:
+
+```powershell
+New-Item -ItemType Directory -Force -Path .local/sessions | Out-Null
+$preverixSessionPath = Join-Path (Get-Location).Path '.local/sessions'
+php -d "session.save_path=$preverixSessionPath" -S 127.0.0.1:8000 -t app
+```
+
+No ejecutes ambos arranques a la vez. Abre [Ficha DEMO](http://127.0.0.1:8000/index.php?entorno=demo) e inicia sesión con `PREVERIX_OPERATOR_USER` y la contraseña del operador. Debe aparecer la ficha sembrada; desde la navegación abre [Directorio DEMO](http://127.0.0.1:8000/directorio.php?entorno=demo) y luego el detalle de un registro. [Ficha real](http://127.0.0.1:8000/index.php?entorno=real) debe permitir crear su primer expediente cuando decidas comenzar a usar ese entorno.
+
+El servidor PHP integrado se usa para desarrollo local. Si configuras Apache, establece el `DocumentRoot` en `app/` para que `.env` y los archivos del repositorio queden fuera de la raíz pública. La sesión acepta HTTP solo en loopback; para acceder por otro host se requiere HTTPS.
+
+### Problemas frecuentes
+
+- **`php` o `mysql` no se reconoce:** revisa el PATH del paso 1 o usa la ruta completa del ejecutable precedida por `&` en PowerShell.
+- **`could not find driver` o falta `mbstring`:** consulta `php --ini`, habilita las extensiones en ese archivo y vuelve a comprobar `php -m`.
+- **No conecta o `Access denied`:** verifica que MySQL esté iniciado, que host/puerto coincidan con `.env` y que cada cuenta use su propia contraseña. El host de una cuenta MySQL forma parte de su identidad; los ejemplos usan `127.0.0.1`.
+- **`Unknown collation: utf8mb4_0900_ai_ci` o servidor no identificado como MySQL:** comprueba `SELECT VERSION(), @@version_comment;`; usa MySQL compatible con el esquema en vez del servicio MariaDB de XAMPP.
+- **Tabla existente, clave duplicada o fallo durante `SOURCE`:** confirma si se importó antes o quedó una instalación parcial. No continúes sobre datos existentes; reproduce la carga en una instancia nueva.
+- **No permite iniciar sesión:** revisa ambas claves `PREVERIX_OPERATOR_...`, que el hash esté completo y que uses la contraseña original del operador. Comprueba que el archivo sea `.env`, no `.env.txt`.
+- **Advertencia `session_start()` o acceso que se pierde:** usa el arranque del paso 6 y comprueba que PHP pueda escribir en `.local/sessions`.
+- **Puerto 8000 ocupado:** detén el servidor local anterior o elige otro puerto en el arranque manual y en la URL del navegador.
+- **Falla una prueba después de usar P4:** las pruebas de semilla esperan sus evaluaciones originales. Repítelas sobre una instalación de prueba limpia, sin reimportar ni borrar la instalación que ya contiene cambios.
 
 ## P1 · Ficha del expediente
 
-1. Habilita también `mbstring` en PHP. En cada cuenta de aplicación, concede `SELECT` en su propia base, `INSERT` en `expediente`, `expediente_version` y `celda_matriz`, y `UPDATE (version_activa_id)` en `expediente`.
-2. Define `PREVERIX_OPERATOR_USER` y `PREVERIX_OPERATOR_PASSWORD_HASH` en el `.env`. Para generar el hash, ejecuta el comando y escribe la contraseña del operador al pulsar Enter. Pega únicamente el hash resultante en `.env`.
-
-   ```powershell
-   php -r 'echo password_hash(rtrim(fgets(STDIN), PHP_EOL), PASSWORD_DEFAULT), PHP_EOL;'
-   ```
-
-3. En Windows, abre [Iniciar.bat](Iniciar.bat). Busca PHP en XAMPP o en el PATH, sirve `app/` en el puerto 8000 y abre la ficha DEMO. Pulsa Ctrl+C en la consola para detener el servidor. Usa el MySQL Server configurado en `.env`. Para arrancar PHP manualmente, ejecuta:
-
-   ```powershell
-   php -S 127.0.0.1:8000 -t app
-   ```
-
-4. Abre [Ficha DEMO](http://127.0.0.1:8000/index.php?entorno=demo) o [Ficha real](http://127.0.0.1:8000/index.php?entorno=real) e inicia sesión. El acceso por HTTP se admite para pruebas en loopback. Usa HTTPS si accedes por otro host.
+Con la instalación y la sesión de operador listas, abre la ficha DEMO o real. P1 permite crear la ficha y corregirla mediante nuevas versiones, conservando su historial. La configuración de cuentas, permisos, operador y arranque está completa en [Instalación reproducible](#instalación-reproducible).
 
 La reproducción de carga inicial, alta, validación, segundo cliente, corrección, conflicto y caída de MySQL está en la [bitácora del Día 3](docs/bitacora-dia3.md#c3-p1--ficha-del-expediente-t-020).
 
@@ -96,7 +233,7 @@ La reproducción de carga inicial, alta, validación, segundo cliente, correcci�
 
 Con el mismo servidor y la sesión de operador de P1, abre «Directorio» en la navegación o [P2 DEMO](http://127.0.0.1:8000/directorio.php?entorno=demo). Conserva el entorno al navegar entre pantallas. Solo necesita lectura sobre las tablas del núcleo manual de su propia base.
 
-Combina familia, nivel, situación, evidencia E y vigencia V. En «Situación» puedes filtrar cargos sin titular registrado o personas con vínculo pero sin cargo registrado; no se consideran vacantes los cargos sin vínculo ni personas sin ningún vínculo. Los filtros seleccionan registros; sus otras afirmaciones activas siguen visibles como contexto, con su propio E/V. E y V deben coincidir en la evaluación más reciente de una misma versión activa. Los estados de una persona no se heredan del cargo: se consultan sus afirmaciones y las de sus vínculos.
+Combina familia, nivel, situación, evidencia E y vigencia V. Con JavaScript habilitado, los resultados se actualizan al cambiar una opción; también puedes pulsar «Aplicar filtros». El resumen muestra los criterios aplicados y la cantidad de resultados, y «Limpiar filtros» restaura la vista completa. En «Situación» puedes filtrar cargos sin titular registrado o personas con vínculo pero sin cargo registrado; cada opción muestra únicamente su sección correspondiente. La ausencia de titular no confirma una vacante y las personas sin ningún vínculo no se incluyen en «Persona sin cargo». Los filtros seleccionan registros; sus otras afirmaciones activas siguen visibles como contexto. E y V deben coincidir en la evaluación más reciente de una misma versión activa. Los estados de una persona no se heredan del cargo: se consultan sus afirmaciones y las de sus vínculos. «Evidencia disponible» contiene los estados E y «Vigencia» muestra V1, V2 o V3 según cada evaluación.
 
 - Para V3, usa [vigencia V2](http://127.0.0.1:8000/directorio.php?entorno=demo&v=V2): aparecen DEMO-CAR-004 sin titular y DEMO-PER-007 sin cargo.
 - Para V5, usa [compras / profesional / E1 / V1](http://127.0.0.1:8000/directorio.php?entorno=demo&familia=compras_bienes&nivel=profesional&e=E1&v=V1): DEMO-AFI-006 y DEMO-AFI-014 se ven juntas con etiquetas y estilos distintos.
@@ -117,10 +254,10 @@ Ejecuta `php tests/detalle.php` sobre la semilla DEMO y real vacío: 45 comproba
 
 Desde P3, pulsa «Registrar afirmación en P4» o «Corregir afirmación en P4». P4 reutiliza sesión, CSRF, PDO y estilos de P1. Permite seleccionar un único sujeto entre organización, sede, canal, cargo, persona y vínculo; P3 también permite consultar estos seis tipos para comprobar el resultado.
 
-El administrador debe ejecutar [database/p4-permisos.sql](database/p4-permisos.sql) una vez. El archivo usa las cuentas locales `preverix_php_demo` y `preverix_php_real` en `127.0.0.1`; adapta solo esos nombres si tu configuración difiere. Agrega INSERT en las seis tablas de afirmaciones y UPDATE únicamente sobre su puntero activo. Mantiene las restricciones y no concede UPDATE/DELETE del historial. No vuelvas a importar el esquema ni la semilla en una instalación con datos.
+En una instalación nueva, los permisos P4 ya se aplican en el paso 3. Para actualizar una instalación existente que ya tiene los permisos P1, el administrador debe ejecutar [database/p4-permisos.sql](database/p4-permisos.sql). El archivo usa las cuentas locales `preverix_php_demo` y `preverix_php_real` en `127.0.0.1`; adapta solo esos nombres/hosts si tu configuración difiere. Agrega INSERT en las seis tablas de afirmaciones y UPDATE únicamente sobre su puntero activo. Mantiene las restricciones y no concede UPDATE/DELETE del historial. No vuelvas a importar el esquema ni la semilla en una instalación con datos.
 
 Completa sujeto, atributo, naturaleza, valor, fragmento, autor, motivo y fuente principal registrada. Marca solo las fuentes adicionales pertinentes, sin repetir la principal. Cada fuente tiene una clasificación de respaldo revisable; `prueba_demo` puede representar un supuesto oficial dentro de DEMO, siempre visible como simulado. Un dato simulado exige fuentes simuladas. E5 exige razonamiento y UUID de versiones de base del mismo expediente y naturaleza. E3 exige revisión documentada de independencia y dominios distintos. Las confirmaciones de actualidad y cese deben estar respaldadas por el fragmento; la consulta nunca determina V.
 
 El alta manual queda aprobada. Una corrección conserva sujeto, atributo y naturaleza, exige versión esperada y crea una sucesora propuesta. Tras guardar, P3 muestra la versión activa, su estado de revisión y el historial íntegro. Ante un conflicto, conserva tus valores: consulta P3 y abre una nueva corrección. Ante un fallo de conexión o un reenvío, conserva el mismo identificador de operación para recuperar un guardado confirmado sin duplicarlo.
 
-Verificación sin escrituras: `php tests/evaluacion.php`, `php tests/directorio.php` y `php tests/detalle.php`. Las pruebas transaccionales y HTTP requieren una instancia MySQL desechable distinta de ambas bases configuradas; [p4-validacion.md](docs/p4-validacion.md) contiene preparación, comandos, resultados e invariantes por archivo y línea. Los auxiliares abortan ante el puerto normal; la preparación también aborta si las bases ya existen.
+Verificación sin escrituras: `php tests/evaluacion.php`, `php tests/directorio.php` y `php tests/detalle.php`, con las condiciones del paso 5. Las pruebas [p4-prepare.php](tests/p4-prepare.php), [afirmacion.php](tests/afirmacion.php) y [p4-http.php](tests/p4-http.php) realizan preparación o escrituras y quedan fuera del arranque normal. Requieren una instancia MySQL desechable separada y configuración explícita `PREVERIX_P4_TEST_*`; HTTP requiere además `PREVERIX_P4_HTTP_PORT` y la copia `.local/p4-app`. Revisa sus controles antes de ejecutarlas: la preparación rechaza los puertos de ambas bases configuradas y exige que las dos bases de prueba estén ausentes.

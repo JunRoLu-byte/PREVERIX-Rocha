@@ -91,7 +91,7 @@ function preverix_page_start(
 ): void
 {
     $title = $operator === null && $page === 'expediente' ? 'Inicio de sesión'
-        : (['expediente' => 'Ficha del expediente', 'directorio' => 'Directorio', 'detalle' => 'Detalle con evidencia', 'afirmacion' => 'Registrar o corregir afirmación'][$page] ?? 'PREVERIX');
+        : (['expediente' => 'Ficha del expediente', 'directorio' => 'Directorio', 'detalle' => 'Detalle con evidencia', 'afirmacion' => 'Registrar o corregir afirmación', 'extraer' => 'Extraer afirmaciones'][$page] ?? 'PREVERIX');
     $authenticated = $environment !== null && $operator !== null;
     $GLOBALS['preverix_authenticated_shell'] = $authenticated;
     $caseUrl = preverix_case_url($environment ?? 'demo');
@@ -126,7 +126,7 @@ function preverix_page_start(
             <a class="brand" href="<?= preverix_html($caseUrl) ?>"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> PREVERIX</a>
             <nav class="environment-switch" aria-label="Entorno activo">
                 <?php foreach (['demo' => 'DEMO', 'real' => 'REAL'] as $key => $label): ?>
-                    <?php $environmentHref = $page === 'expediente' ? preverix_case_url($key) : 'directorio.php?entorno=' . $key; ?>
+                    <?php $environmentHref = $page === 'expediente' ? preverix_case_url($key) : ($page === 'extraer' ? 'extraer.php?entorno=' . $key : 'directorio.php?entorno=' . $key); ?>
                     <a href="<?= preverix_html($environmentHref) ?>" data-environment="<?= $key ?>" <?= $environment === $key ? 'aria-current="page"' : '' ?>><?= $label ?></a>
                 <?php endforeach; ?>
             </nav>
@@ -153,6 +153,7 @@ function preverix_page_start(
         <nav aria-label="Navegación principal">
             <a href="<?= preverix_html($caseUrl) ?>" <?= $page === 'expediente' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">description</span> Expediente</a>
             <a href="<?= preverix_html($directoryHref) ?>" <?= $page === 'directorio' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">groups</span> Directorio</a>
+            <a href="extraer.php?entorno=<?= preverix_html($environment) ?>" <?= $page === 'extraer' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span> Extraer afirmaciones</a>
             <?php if ($detailUrl !== null): ?>
                 <a href="<?= preverix_html($detailUrl) ?>" <?= $page === 'detalle' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">fact_check</span> Detalle con evidencia</a>
             <?php else: ?>

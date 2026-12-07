@@ -10,7 +10,7 @@ Este documento es diseño y contratos. No contiene código de implementación, S
 
 ## 1. Verificación previa de contradicciones
 
-Antes de diseñar se revisaron los conflictos que afectan al diseño. Ninguno exige modificar requirements.md, steering o ADR; los que requieren decisión del equipo quedan registrados en la sección 12.
+En el diseño inicial D3 se revisaron los conflictos que lo afectaban; las incompatibilidades específicas de D4 se resolvieron después en §1.5 y se reflejaron también en `requirements.md` y `tasks.md`. Las decisiones que aún requieren al equipo quedan registradas en §12.
 
 ### 1.1 Precisión K-02: precedencia de estados de celda
 
@@ -41,6 +41,20 @@ T-005 se verificó el 06/12/2026 con PHP 8.2.12 y una instancia temporal de MySQ
 - **Nombres de ADR vs structure.md**: `AfirmacionFuente` ↔ `afirmacion_fuente`, `ExpedienteVersion`/`AfirmacionVersion` ↔ tablas de apoyo propuestas. El diseño adopta los nombres físicos de structure.md y los declara en la sección 3.
 - **Nombre del D0**: `structure.md`/`product.md` citan `docs/D0_PREVERIX.md`; el archivo real es `docs/D0.md`. Diferencia de nomenclatura documental, registrada en la sección 12; no afecta al diseño.
 
+### 1.5 Enmiendas de integración D4 (antes de migrar)
+
+Las siguientes decisiones resuelven las incompatibilidades del plan D4 antes de cualquier DDL:
+
+- `fuente.clase_evidencia` es independiente de `fuente.tipo`. Las fuentes A/B/C son filas DEMO (`tipo=prueba_demo`, `es_demo=1`, código `DEMO-`) clasificadas explícitamente por el operador como `oficial_cliente`, `declaracion_profesional` y `tercero`. Fuentes históricas sin clasificación permanecen NULL; la clase no se deduce de `tipo` y las evaluaciones ya guardadas no se recalculan. Una corrección de fuente referenciada se registra en una fila nueva sin sobrescribir la original; D3 no modela un vínculo de sucesión.
+- PHP determina E/V después de la aprobación humana. Para el reto, A oficial da E1 salvo una inferencia (E5), B declaración profesional da E2, y C tercero da E4 salvo inferencia (E5). B sin fecha del dato da V2 con causa «fecha no disponible»; la fecha de consulta no sustituye a la fecha del dato. Conflictos existentes conservan la precedencia E6. El extractor no propone E/V ni estado de revisión. Para E5, el operador completa las bases y razonamiento desde referencias verificadas; si no existen bases suficientes, no se publica como hecho.
+- La respuesta C4 del proveedor no usa la envolvente interna común: raíz cerrada con exactamente `afirmaciones` e `instrucciones_detectadas`; cada afirmación tiene exactamente los nueve campos especificados en §5.1. Operación, proveedor, revisión y cualquier estado calculado son metadatos PHP, no campos de salida IA.
+- Las propuestas se conservan antes de crear afirmaciones. `revision` apunta exactamente a una propuesta o a una versión, y cada decisión es una fila append-only. La aprobación explícita crea la afirmación/versión y calcula E/V en una única transacción; validar el JSON no equivale a aprobación.
+- El catálogo de `cargo.familia` añade `contratos`; `familia` y `nivel` admiten NULL y la interfaz muestra «No determinado». No se deduce una clasificación para completar campos ni se cambia la matriz M1–M9. Una posible clasificación inferida se conserva aparte como sugerencia E5 y no confirma cargo ni autoridad.
+- Se agrega `unidad_organizativa` ligada a la organización. Los nombres «Almacenes e Inventarios» y «Superintendencia de Contratos» se conservan literalmente. El tipo externo `organizacion` puede resolverse a unidad solo por coincidencia exacta del nombre y dentro del expediente; no se crea un cargo llamado «Superintendente de Contratos». El vínculo de Luis admite `cargo_id=NULL` y referencia la unidad. El título de Carla es una afirmación de persona con idioma `en`; su traducción española queda NULL hasta que una persona la proporcione y apruebe.
+- «Portal de proveedores» se guarda como afirmación literal sobre la organización, atributo `canal`, sin fila `canal` ni URL inventada. Una vacancia informada por tercero se conserva como reportada E4; solo evidencia oficial permite confirmarla E1. `solo_sin_titular` indica ausencia de titular documentado, no vacancia.
+
+El diseño conserva las restricciones DEMO/real, fuentes obligatorias, historiales y aprobación humana. El esquema limpio se obtiene aplicando, en orden, `database/schema.sql`, la migración D4 y los permisos por entorno; la semilla D3 no contiene las afirmaciones de aceptación D4.
+
 ---
 
 ## 2. Arquitectura
@@ -54,13 +68,13 @@ title PREVERIX PMV — Diagrama de contexto (C4 nivel 1)
 Person(operador, "Operador autorizado único", "Responsable comercial del proveedor FRP/PRFV. Ingresa, extrae, revisa, aprueba, audita y consulta.")
 System(pmpv, "PREVERIX", "PMV que organiza evidencia verificable del cliente único (Las Bambas), declara vacíos y propone pasos hacia R01. No promete venta ni RFQ.")
 
-System_Ext(gemini, "API de Gemini", "Proveedor de IA principal. Recibe contexto mínimo permitido (≤8 000 caracteres) y devuelve JSON estructurado.")
-System_Ext(groq, "API de Groq", "Proveedor de IA de respaldo. Solo por agotamiento confirmado de cuota/tokens de Gemini, un intento por operación lógica.")
+System_Ext(gemini, "API de Gemini", "Proveedor de IA secundario. Recibe contexto mínimo permitido (≤8 000 caracteres) y devuelve JSON estructurado.")
+System_Ext(groq, "API de Groq", "Proveedor de IA principal. Gemini es respaldo ante cuota agotada o HTTP 503 de Groq; un intento por operación lógica.")
 System_Ext(fuentes, "Fuentes del cliente (externas al producto)", "Portales y canales oficiales. La consulta es manual, fuera del producto; el operador registra URL/documento, fragmento y fechas.")
 
 Rel(operador, pmpv, "Usa", "HTTPS local, sesión autenticada")
-Rel(pmpv, gemini, "Envía contexto mínimo permitido (extracción C4, apoyo C5, estratega C6)", "HTTPS, API key del servidor")
-Rel(pmpv, groq, "Respaldo por agotamiento confirmado de Gemini", "HTTPS, API key del servidor")
+Rel(pmpv, groq, "Envía primero contexto mínimo permitido (extracción C4, apoyo C5, estratega C6)", "HTTPS, API key del servidor")
+Rel(pmpv, gemini, "Respaldo por agotamiento o HTTP 503 de Groq; directo si Groq no está configurado", "HTTPS, API key del servidor")
 Rel(operador, fuentes, "Consulta manual (fuera del producto)", "Navegador")
 Rel(pmpv, fuentes, "Registra referencia, no navega", "Sin acceso directo: el producto no busca automáticamente")
 ```
@@ -93,7 +107,7 @@ Rel(operador, web, "Registra, revisa, aprueba, audita, imprime", "HTTPS local")
 Rel(web, db, "Lee y escribe (única vía)", "Conexión por entorno; sin SQL libre externo")
 Rel(web, ia, "Solicita extracción / apoyo de auditoría", "Llamada interna")
 Rel(ia, gemini, "Envío único con reserva previa", "HTTPS")
-Rel(ia, groq, "Respaldo por agotamiento confirmado", "HTTPS")
+Rel(ia, groq, "Respaldo por agotamiento o HTTP 503", "HTTPS")
 Rel(n8n, mcp, "Consulta de solo lectura (estratega)", "Transporte local")
 Rel(mcp, db, "Lee mediante consultas delimitadas de solo lectura", "Rol MySQL restringido a SELECT de vistas permitidas")
 Rel(n8n, gemini, "Llamada final del estratega con autorización PHP", "HTTPS")
@@ -111,19 +125,19 @@ Rel(n8n, web, "Devuelve JSON del estratega para validación y persistencia en PH
 | PHP (`web`) | Reglas de negocio, validación de contratos JSON, asignación de estados E/V, precedencia de celdas, reserva y control del presupuesto de IA, historial versionado, revisión humana, autenticación del operador, aislamiento de entorno, minimización, generación del reporte HTML. | Ejecutar contenido JSON como código; delegar persistencia; enviar claves al navegador. |
 | MySQL (`db`) | Persistencia transaccional; integridad referencial (FK `fuente_principal_id` obligatoria); unicidad de versiones; aislamiento `preverix_demo`/`preverix_real`. | Aceptar escrituras de MCP, n8n o APIs externas. |
 | MCP Python (`mcp`) | Exponer las cinco herramientas de consulta de solo lectura, con parámetros acotados, validación de entorno/expediente y respuestas JSON normalizadas. | Escribir; aceptar SQL libre; exponer datos del otro entorno. |
-| n8n (`n8n`) | Coordinar el flujo C6: obtener contexto por MCP de lectura, solicitar la respuesta final a Gemini (o respaldo Groq según K.6) y devolverla a PHP. | Ser backend del producto; conservar cargas del expediente en historiales de ejecución. |
-| Gemini | Extracción (C4), apoyo de redacción del auditor (C5, opcional) y razonamiento del estratega (C6), sobre contexto mínimo permitido. | Aprobar datos, modificar estados, crear RFQ, enviar mensajes. |
-| Groq | Respaldo exclusivo por agotamiento confirmado de cuota/tokens de Gemini, máximo un intento por operación lógica, mismo contrato. | Ser proveedor principal; activarse por cualquier otro fallo. |
+| n8n (`n8n`) | Coordinar el flujo C6: obtener contexto por MCP de lectura, solicitar la respuesta final a Groq (o respaldo Gemini según K.6) y devolverla a PHP. | Ser backend del producto; conservar cargas del expediente en historiales de ejecución. |
+| Groq | Proveedor principal para extracción (C4), apoyo de redacción del auditor (C5, opcional) y razonamiento del estratega (C6), sobre contexto mínimo permitido. | Aprobar datos, modificar estados, crear RFQ, enviar mensajes. |
+| Gemini | Respaldo ante agotamiento confirmado de cuota/tokens o HTTP 503 de Groq, máximo un intento por operación lógica, mismo contrato; uso directo si Groq no está configurado. | Ser proveedor principal; activarse por otros fallos no elegibles. |
 
 ### 2.4 Flujos de datos autorizados
 
 **Flujo A — Registro y revisión (sin IA):** operador → PHP → MySQL. Registro manual de fuentes, cargos, personas, vínculos, afirmaciones; revisión propuesta/aprobada/rechazada; versionado. Disponible siempre que PHP/MySQL estén operativos (R-13).
 
-**Flujo B — Extracción (C4, adaptador directo):** operador pega texto permitido → PHP valida fuente y minimiza → PHP reserva intento IA (atómico) → adaptador IA envía a Gemini (o respaldo Groq según K.6) → respuesta JSON → PHP valida contrato C4 → persiste cada propuesta en la tabla `propuesta` con fuente obligatoria, fragmento, estado sugerido y procedencia (operación/intento), en estado de revisión `propuesto`, **sin crear afirmación** (R-12-CA01) → revisión humana → aprobación atómica (§3.2). No depende de n8n ni MCP.
+**Flujo B — Extracción (C4, adaptador directo):** operador selecciona fuente y texto permitido → PHP valida fuente y minimiza → PHP reserva intento IA (atómico) → adaptador IA envía primero a Groq; usa Gemini directamente si Groq no está configurado o como respaldo según K.6 → respuesta JSON cerrada → PHP valida contrato C4 y literalidad → persiste propuestas con clase de fuente y procedencia interna (operación/intento), en revisión `propuesto`, **sin crear afirmación ni asignar E/V** (R-12-CA01) → aprobación humana expresa → PHP calcula E/V y crea la versión en una transacción (§3.2). No depende de n8n ni MCP.
 
 **Flujo C — Auditoría (C5):** PHP calcula el estado de las nueve celdas de forma determinista desde los datos registrados; produce el contrato JSON del auditor. El apoyo IA (redacción de tareas) es opcional, con presupuesto y revisión, sin alterar estados calculados. Sin IA produce el mismo contrato con redacción mínima factual.
 
-**Flujo D — Estratega (C6, vía n8n):** operador solicita plan → PHP valida y crea `operacion_id` → n8n consulta el MCP (cinco herramientas de lectura; si MCP falla aquí, no se reserva ni consume presupuesto y el flujo termina con causa) → PHP reserva el intento Gemini y emite la `autorizacion_envio` (§6.2) → n8n llama a Gemini (respaldo Groq solo según K.6, un intento máximo) → PHP valida el contrato C6 → **persiste la respuesta sugerida como `plan_sugerido`, sin crear ninguna acción** (R-14-CA02) → el operador revisa la sugerencia; si lo decide, incorpora pasos **expresamente** como `accion` (§3.2, «Incorporación expresa de una acción»); el reporte se produce desde PHP. Sin contacto, sin RFQ, sin destinatarios. Guardar la respuesta sugerida no registra acciones ni actualiza estados de acción (§8.6).
+**Flujo D — Estratega (C6, vía n8n):** operador solicita plan → PHP valida y crea `operacion_id` → n8n consulta el MCP (cinco herramientas de lectura; si MCP falla aquí, no se reserva ni consume presupuesto y el flujo termina con causa) → PHP reserva el intento Groq y emite la `autorizacion_envio` (§6.2) → n8n llama a Groq (respaldo Gemini solo según K.6, un intento máximo) → PHP valida el contrato C6 → **persiste la respuesta sugerida como `plan_sugerido`, sin crear ninguna acción** (R-14-CA02) → el operador revisa la sugerencia; si lo decide, incorpora pasos **expresamente** como `accion` (§3.2, «Incorporación expresa de una acción»); el reporte se produce desde PHP. Sin contacto, sin RFQ, sin destinatarios. Guardar la respuesta sugerida no registra acciones ni actualiza estados de acción (§8.6).
 
 **Flujo E — Falla de MCP/n8n:** el flujo D falla con causa; PHP/MySQL conservan registro manual, auditoría determinista, consulta de expediente/directorio y reporte (R-14-CA07). No existe generación determinista del plan; esa ampliación sigue pendiente de decisión expresa del equipo y **no se incorpora** a este diseño.
 
@@ -140,12 +154,14 @@ erDiagram
     EXPEDIENTE ||--o{ EXPEDIENTE_VERSION : "versiona"
     EXPEDIENTE ||--o| ORGANIZACION : "cliente unico"
     ORGANIZACION ||--o{ SEDE : "tiene"
+    ORGANIZACION ||--o{ UNIDAD_ORGANIZATIVA : "organiza"
     ORGANIZACION |o--o{ ORGANIZACION : "matriz vinculada"
     ORGANIZACION ||--o{ CANAL : "publica"
     EXPEDIENTE ||--o{ CARGO : "registra"
     EXPEDIENTE ||--o{ PERSONA : "registra"
     EXPEDIENTE ||--o{ FUENTE : "registra"
     PERSONA ||--o{ VINCULO : "participa"
+    UNIDAD_ORGANIZATIVA |o--o{ VINCULO : "ámbito opcional"
     ORGANIZACION ||--o{ VINCULO : "vincula"
     CARGO |o--o{ VINCULO : "ejerce (opcional)"
     AFIRMACION ||--o{ AFIRMACION_VERSION : "versiona"
@@ -159,6 +175,7 @@ erDiagram
     CARGO ||--o{ AFIRMACION : "sujeto"
     PERSONA ||--o{ AFIRMACION : "sujeto"
     VINCULO ||--o{ AFIRMACION : "sujeto"
+    UNIDAD_ORGANIZATIVA ||--o{ AFIRMACION : "sujeto"
     PROPUESTA }o--|| FUENTE : "fuente obligatoria"
     PROPUESTA }o--o| INTENTO_IA : "procedencia"
     PROPUESTA |o--o| AFIRMACION_VERSION : "aprueba y crea (1 a 1)"
@@ -188,7 +205,7 @@ erDiagram
     INTENTO_IA }o--|| OPERACION_IA : "pertenece"
 ```
 
-Nota sobre el sujeto de una afirmación: `afirmacion` no usa una referencia polimórfica `sujeto_tipo/sujeto_id`; mantiene **una columna FK por tipo de sujeto** (`organizacion_id`, `sede_id`, `canal_id`, `cargo_id`, `persona_id`, `vinculo_id`), con exactamente una NOT NULL (regla «exactamente uno» validada por PHP; véase §3.3.1). Las seis flechas «sujeto» del diagrama representan esas FK.
+Nota sobre el sujeto de una afirmación: `afirmacion` no usa una referencia polimórfica `sujeto_tipo/sujeto_id`; mantiene **una columna FK por tipo de sujeto** (`organizacion_id`, `unidad_organizativa_id`, `sede_id`, `canal_id`, `cargo_id`, `persona_id`, `vinculo_id`), con exactamente una NOT NULL (regla «exactamente uno» validada por PHP; véase §3.3.1). Las siete flechas «sujeto» del diagrama representan esas FK. El contrato C4 sigue exponiendo solo `organizacion|cargo|persona`; el adaptador resuelve una unidad por nombre literal exacto dentro del expediente.
 
 
 ### 3.2 Entidades obligatorias (nueve) y de apoyo
@@ -207,7 +224,17 @@ Nota sobre el sujeto de una afirmación: `afirmacion` no usa una referencia poli
 | es_matriz | boolean | NOT NULL | FALSE por defecto |
 | organizacion_matriz_id | FK → organizacion | NULL | Solo para organización vinculada (matriz), con evidencia oficial |
 
-Identidad real respaldada por fuente oficial pública (regla de datos). La matriz se registra solo como organización vinculada; no se investiga como cliente.
+#### unidad_organizativa
+| Campo | Tipo | Nulidad | Restricciones |
+| --- | --- | --- | --- |
+| id, expediente_id, organizacion_id (FK) | PK/FK | NOT NULL | Misma organización y expediente |
+| nombre | varchar | NOT NULL | Literal de la fuente; sin títulos de cargo derivados |
+| fuente_id | FK → fuente | NOT NULL | Misma organización, expediente y entorno |
+| codigo_demo | varchar | NOT NULL en DEMO | Único por tabla, prefijo `DEMO-`; NULL en real |
+
+La resolución C4 a esta entidad requiere coincidencia exacta de `sujeto` con el nombre guardado en el mismo expediente. No hay creación automática por similitud ni normalización que una nombres distintos. Las unidades «Almacenes e Inventarios» y «Superintendencia de Contratos» conservan exactamente esos títulos.
+
+Identidad real respaldada por fuente oficial pública (regla de datos). La matriz se registra solo como organización vinculada; no se investiga como cliente. Para filas DEMO, `tipo=prueba_demo` y `es_demo=1` se mantienen, aunque A/B/C tengan distinta `clase_evidencia`. No se reclasifica retrospectivamente ninguna fuente D3.
 
 #### sede
 | Campo | Tipo | Nulidad | Restricciones |
@@ -224,8 +251,8 @@ Identidad real respaldada por fuente oficial pública (regla de datos). La matri
 | titulo_original | varchar | NOT NULL | INV-2: tal como aparece en la fuente; obligatorio (R-02-CA05) |
 | idioma | varchar | NOT NULL | Idioma del título original |
 | traduccion | varchar | NULL | Campo separado; traducir no modifica el original (INV-2) |
-| familia | enum (compras_bienes, materiales_almacenes, usuario_tecnico) | NOT NULL | |
-| nivel | enum (gerencia, jefatura, profesional) | NOT NULL | |
+| familia | enum (compras_bienes, materiales_almacenes, usuario_tecnico, contratos) | NULL | NULL se muestra «No determinado»; nunca se rellena por inferencia |
+| nivel | enum (gerencia, jefatura, profesional) | NULL | NULL se muestra «No determinado»; nunca se rellena por inferencia |
 | es_demo | boolean | NOT NULL | Indica la naturaleza simulada; debe corresponder a `codigo_demo`. En el D3 todo cargo es simulado. |
 
 Sin titular obligatorio: un cargo existe sin persona (INV-3). La ausencia de titular se muestra como «titular no registrado»; una vacante solo se declara con afirmación E1 respaldada por fuente oficial que exprese esa condición (R-02-CA06).
@@ -246,6 +273,7 @@ Sin titular obligatorio: un cargo existe sin persona (INV-3). La ausencia de tit
 | --- | --- | --- | --- |
 | id, persona_id (FK), organizacion_id (FK) | PK/FK | NOT NULL | persona ≠ organización (entidades distintas) |
 | cargo_id | FK → cargo | **NULL** | INV-3: opcional; puede haber vínculo sin cargo |
+| unidad_organizativa_id | FK → unidad_organizativa | NULL | Ámbito organizativo literal; no es un título de cargo |
 | fecha_inicio | date | NULL | |
 | fecha_fin | date | NULL | La ausencia de fecha de fin NO implica continuidad (R-02-CA04) |
 | es_demo | boolean | NOT NULL | En el D3 es verdadero porque toda persona vinculada es ficticia; requiere `codigo_demo` |
@@ -261,6 +289,7 @@ Sin titular obligatorio: un cargo existe sin persona (INV-3). La ausencia de tit
 | fecha_consulta | date | NOT NULL | INV-4; ≤ `fecha_evaluacion` (R-06-CA05) |
 | fecha_dato | date | NULL | Publicación/actualización; INV-4 |
 | fecha_tipo | enum (publicacion, actualizacion) | NULL | Califica `fecha_dato` |
+| clase_evidencia | enum (`oficial_cliente`, `declaracion_profesional`, `tercero`, `testimonio`, `insuficiente`) | NULL | Clasificación manual independiente de `tipo`; NULL para histórico no clasificado |
 | es_demo | boolean | NOT NULL | Indica fuente simulada y requiere `codigo_demo`. Una fuente oficial real lleva falso y código NULL incluso en la demostración. |
 
 Inmutabilidad (§3.3.5): tras su registro, `fuente` no se edita ni se elimina si está referenciada; los datos que la citaron conservan la referencia original.
@@ -275,6 +304,7 @@ Inmutabilidad (§3.3.5): tras su registro, `fuente` no se edita ni se elimina si
 | id, expediente_id (FK) | PK/FK | NOT NULL | |
 | organizacion_id | FK → organizacion | NULL | Sujeto (una sola FK no NULL) |
 | sede_id | FK → sede | NULL | Ídem |
+| unidad_organizativa_id | FK → unidad_organizativa | NULL | Ídem |
 | canal_id | FK → canal | NULL | Ídem |
 | cargo_id | FK → cargo | NULL | Ídem |
 | persona_id | FK → persona | NULL | Ídem |
@@ -283,7 +313,7 @@ Inmutabilidad (§3.3.5): tras su registro, `fuente` no se edita ni se elimina si
 | naturaleza | enum (afirmacion, hipotesis, recomendacion) | NOT NULL | |
 | **version_activa_id** | FK → afirmacion_version | NULL | Puntero único; solo versiones de esta identidad (§3.3.2) |
 
-**Regla «exactamente un sujeto» (§3.3.1):** de las seis FK de sujeto, exactamente una es NOT NULL por fila. PHP la valida en todo guardado; MySQL 8.0.16 o posterior respalda la regla con una restricción CHECK. Ninguna FK «dangling» es posible: todas son claves foráneas reales.
+**Regla «exactamente un sujeto» (§3.3.1):** de las siete FK de sujeto, exactamente una es NOT NULL por fila. PHP la valida en todo guardado; MySQL 8.0.16 o posterior respalda la regla con una restricción CHECK. Ninguna FK «dangling» es posible: todas son claves foráneas reales.
 
 **afirmacion_version:**
 
@@ -299,28 +329,36 @@ Inmutabilidad (§3.3.5): tras su registro, `fuente` no se edita ni se elimina si
 | autor, fecha_creacion, motivo | varchar/timestamp | NOT NULL | Motivo no vacío en correcciones (R-11-CA02) |
 | version_anterior_id | FK → afirmacion_version | NULL | Referencia a la sustituida |
 | propuesta_origen_id | FK → propuesta | NULL | Trazabilidad: versión creada al aprobar esa propuesta («Aprobación atómica», §3.2) |
+| idioma | varchar | NULL | Idioma del título literal si el atributo es título de persona/cargo |
+| traduccion_es | varchar | NULL | Traducción aprobada, separada del valor literal; no se inventa |
 
 El estado E y la vigencia V no son columnas de la versión: se registran en `evaluacion` (§3.2, tabla «evaluacion»), una evaluación inmutable e identificada por versión. Una versión conserva las evaluaciones con las que fue evaluada; una reevaluación crea una nueva evaluación, sin sobrescribir (ADR-002 §2.3, y §3.3.4).
 
 `UNIQUE(afirmacion_id, numero_version)` impide números duplicados; el puntero `version_activa_id` garantiza **una sola versión activa** (R-11-CA04). Las versiones históricas no se modifican jamás (INV-6, R-11-CA05); el rótulo «versión histórica sustituida» es un indicador derivado (la versión no es la apuntada y existe una posterior de la misma identidad).
 
-#### propuesta (persistencia pre-aprobación de C4, R-12-CA01)
-Las propuestas del extractor se persisten **sin crear afirmación**. Una propuesta es un registro completo y auditable desde su llegada:
+#### ingesta, propuesta y descarte (persistencia pre-aprobación de C4)
+La ingesta no conserva el texto completo de la fuente: registra su referencia y SHA-256, hash/versión del prompt, proveedor/modelo, fuente, operación/intento, fecha, resultado y contadores. El archivo/texto original permanece en la fuente registrada o fixture; una respuesta rechazada solo se conserva en `descarte` después de aplicar el enmascaramiento de §9.4.
+
+`propuesta` es append-only y conserva la afirmación validada antes de aprobación, sin crear `afirmacion`, `afirmacion_version` ni una evaluación E/V:
 
 | Campo | Tipo | Nulidad | Restricciones |
 | --- | --- | --- | --- |
 | id, expediente_id (FK) | PK/FK | NOT NULL | Mismo expediente/entorno |
-| fuente_id | FK → fuente | **NOT NULL** | INV-1 aplicado ya a la propuesta (ADR-001: fuente y fragmento desde que se persiste) |
-| fragmento | text | NOT NULL | Literal localizable en el texto/URL de la fuente (validado al llegar, R-08-CA04) |
-| sujeto_propuesto / atributo / valor | varchar/text | NOT NULL | Datos propuestos; sujeto_propuesto es descriptivo hasta la aprobación (la FK real se crea con la afirmación) |
-| estado_sugerido | enum E1–E7 | NOT NULL | Sugerido por la IA; nunca se copia como clasificación definitiva |
-| motivo_sugerido | varchar | NOT NULL | |
-| operacion_id, intento_id | FK → operacion_ia / intento_ia | NULL/NOT NULL | Procedencia: operación e intento físicos que la produjeron; NULL solo para propuesta registrada manualmente por el operador |
-| estado_revision | enum (propuesto, aprobado, rechazado) | NOT NULL | Inicial `propuesto`; transiciones propuesto→aprobado / propuesto→rechazado (R-12-CA07) |
-| afirmacion_version_id | FK → afirmacion_version | NULL | Se llena SOLO al aprobar (1 a 1): la versión creada a partir de esta propuesta |
-| fecha_llegada, texto_permitido_hash | timestamp/char | NOT NULL | Hash del texto de origen para auditar sin conservar la carga completa |
+| ingesta_id, fuente_id (FK) | FK | NOT NULL | Fuente obligatoria y perteneciente a la ingesta |
+| sujeto_tipo | enum (`organizacion`, `cargo`, `persona`) | NOT NULL | Contrato C4; para unidad se conserva tipo externo `organizacion` |
+| sujeto, atributo, valor, texto_literal | texto | NOT NULL | Literal no vacío; `texto_literal` localizable exactamente |
+| idioma | enum (`es`, `en`) | NOT NULL | |
+| traduccion_es | texto | NULL | No se traduce por suposición |
+| es_inferencia, es_vacante | boolean | NOT NULL | Valores estrictamente booleanos |
+| propuesta_json | JSON | NOT NULL | Objeto de nueve campos recibido; no contiene fuente, E/V, estado ni IDs |
+| huella_identidad | binary(32) | NOT NULL | SHA-256 determinista; fuente + sujeto/tipo/atributo/valor literales, sin eliminar acentos ni fusionar nombres |
+| codigo_demo | varchar | NULL/NOT NULL | Obligatorio y prefijo `DEMO-` en la base DEMO; NULL en real |
 
-Una propuesta rechazada se conserva íntegra con su revisión (R-12-CA03) y no se reincorpora sin extracción y revisión nuevas (R-12-CA07). El historial de decisiones vive en `revision` (dual-FK, abajo). La aprobación es la transacción atómica descrita en la subsección «Aprobación atómica propuesta → afirmación» (§3.2).
+`revision` registra la decisión inicial `propuesto` y cada decisión posterior como filas inmutables. La decisión vigente se deriva de la última fila; no existe un estado mutable en `propuesta`. `afirmacion_version.propuesta_origen_id` y el enlace único `propuesta.afirmacion_version_id` cierran la trazabilidad al aprobar. Una propuesta rechazada permanece consultable y no se reincorpora salvo una extracción nueva.
+
+`descarte` conserva ingesta/fuente, regla, motivo, payload enmascarado y `codigo_demo`; un rechazo íntegro VR-1 puede crear un único registro aunque no pueda identificar propuestas individuales. `extraccion_identidad` impone la unicidad por fuente y huella semántica y evita duplicar una afirmación equivalente en reintentos; identidad exacta no implica que dos personas u organizaciones similares sean la misma entidad.
+
+`presupuesto_ia`, `operacion_ia` e `intento_ia` mantienen las reglas de §7. Una operación tiene resultado aceptado único; intentos son filas físicas únicas por operación/número y el presupuesto mantiene `intentos_consumidos + intentos_reservados ≤ 20`. Todas estas tablas incluyen FKs de expediente y `codigo_demo` obligatorio para registros DEMO.
 
 #### afirmacion_fuente (respaldos múltiples)
 afirmacion_version_id (FK), fuente_id (FK), rol (enum: principal, adicional, testimonio), revisada_independencia (boolean + autor/fecha de la revisión), fecha_registro. El respaldo principal se refleja también en `fuente_principal_id` de la versión; PHP garantiza que exista siempre al menos una asociación (ADR-001: una tabla N:M que permita cero filas es insuficiente). Para E3 se exigen dos fuentes de dominios distintos con `revisada_independencia` documentada (R-04-CA01); copias del mismo original se detectan comparando URL/documento y dominio y NO habilitan E3 (R-04-CA02). Las filas de `afirmacion_fuente` son de solo inserción: los respaldos que avalaron una versión no se retiran ni editan retrospectivamente (INV-6 aplicado a respaldos).
@@ -342,23 +380,23 @@ INV-5: toda afirmación versionada lleva exactamente un E y un V por evaluación
 **Representación del corte manual P4 (06/12/2026; enmienda D.7 de la bitácora).** Sin modificar el esquema aprobado, `evaluacion.conflictos` admite también un objeto JSON identificado con `p4=1`. Su propiedad `conflicto` conserva la contradicción o ambigüedad; las demás propiedades conservan los insumos de la evaluación: clases de los respaldos, confirmaciones documentales de actualidad/cese, insuficiencia, revisión de independencia, razonamiento y UUID de las versiones de base. `huella_operacion` es SHA-256 de la entrada normalizada, entorno y operador; permite rechazar otro contenido que reutilice el UUID de operación (`afirmacion_version.id`). La causa E/V sigue siendo texto legible en `causa`. P3 interpreta este objeto y conserva la compatibilidad con el texto libre de la semilla. Las referencias de base se validan en PHP contra expediente y naturaleza DEMO; no se presupone una FK sobre el JSON. Esta representación no cambia las restricciones SQL ni habilita la etapa IA.
 
 #### revision (dual-FK: propuesta o versión)
-id, propuesta_id (FK, NULL), afirmacion_version_id (FK, NULL) — **exactamente uno NOT NULL** (misma regla §3.3.1), decision (enum: propuesto, aprobado, rechazado), operador (NOT NULL, autorizado), fecha, motivo (NOT NULL, no solo espacios, R-12-CA08). Transiciones permitidas únicamente propuesto→aprobado y propuesto→rechazado (R-12-CA07); la decisión vigente es la última aplicable, sin borrar las anteriores (ADR-002 §2.4). Las afirmaciones de ingreso manual nacen con revisión `aprobado` de operador y motivo «ingreso manual» (el operador único que ingresa es quien revisa, conforme al D0 D).
+id, propuesta_id (FK, NULL), afirmacion_version_id (FK, NULL) — **exactamente uno NOT NULL** (misma regla §3.3.1), decision (enum: propuesto, aprobado, rechazado), operador (NOT NULL, autorizado), fecha, motivo (NOT NULL, no solo espacios, R-12-CA08). La llegada de la propuesta crea una fila inicial `propuesto`; las transiciones solo pueden ser propuesto→aprobado o propuesto→rechazado y son nuevas filas, nunca actualizaciones (R-12-CA07). La decisión vigente es la última aplicable, sin borrar las anteriores (ADR-002 §2.4). Las afirmaciones de ingreso manual nacen con revisión `aprobado` de operador y motivo «ingreso manual» (el operador único que ingresa es quien revisa, conforme al D0 D).
 
 #### Aprobación atómica propuesta → afirmación (R-12-CA02)
 
 Transacción única en MySQL, ejecutada solo por PHP:
 
 1. Valida operador autorizado, propuesta en `propuesto`, motivo no vacío, expediente/entorno coincidentes y que la fuente siga existiendo.
-2. Resuelve el sujeto: crea o reutiliza la entidad de destino indicada (p. ej. `cargo`), respetando las reglas del §4 (título original obligatorio, `codigo_demo` en toda fila simulada, etc.).
+2. Resuelve el sujeto solo con coincidencia literal en el expediente: crea o reutiliza la entidad de destino indicada (p. ej. `cargo` o `unidad_organizativa`), respetando las reglas del §4 (título original obligatorio, `codigo_demo` en toda fila simulada, etc.). La salida `organizacion` puede referirse a una unidad por nombre exacto; se conserva ese sujeto original.
 3. Crea `afirmacion` (identidad lógica) con la FK de sujeto correspondiente (exactamente una, regla §3.3.1) **o** añade `afirmacion_version` n+1 a la identidad existente si el operador corrige una afirmación ya registrada (con versión esperada, ADR-002 §2.2).
-4. Inserta `afirmacion_version` (v1 o n+1) con `fuente_principal_id` = `propuesta.fuente_id`, fragmento, fechas, autor (operador), motivo (el de la aprobación) y `propuesta_origen_id` = id de la propuesta.
+4. Inserta `afirmacion_version` (v1 o n+1) con `fuente_principal_id` = `propuesta.fuente_id`, fragmento, idioma/traducción si están aprobados, fechas, autor (operador), motivo (el de la aprobación) y `propuesta_origen_id` = id de la propuesta.
 5. Inserta `afirmacion_fuente` (rol principal) y, si la propuesta trae respaldos adicionales validados, sus filas.
-6. Inserta `revision` para la nueva versión (decision `aprobado`, operador, motivo) y `revision` para la propuesta (decision `aprobado`).
-7. Actualiza `afirmacion.version_activa_id` a la nueva versión (bloqueo + verificación de identidad, §3.3.2).
-8. Inserta `evaluacion` inicial: PHP calcula la clasificación definitiva (precedencia §4.1 y POL-VIG-01 §4.2) sobre los respaldos reales; el `estado_sugerido` de la propuesta se conserva visible como comparación, nunca se copia.
+6. Inserta la evaluación inicial calculada por PHP y las revisiones `aprobado` para versión y propuesta. E/V se calculan solo después de la acción humana a partir de clase de fuente, inferencia, respaldos y fechas. Para D4: oficial del cliente E1, declaración profesional E2, tercero E4 e inferencia E5; E6 conserva precedencia para conflictos. B sin fecha del dato da V2 «fecha no disponible». No se toma clasificación alguna del JSON.
+7. Actualiza `propuesta.afirmacion_version_id` una sola vez; la FK inversa y el trigger comprueban propuesta de origen, fuente y revisión humana aprobada.
+8. Actualiza `afirmacion.version_activa_id` al final, tras comprobar fuente, evaluación, revisión y enlace de procedencia (§3.3.2).
 9. COMMIT. Ante cualquier fallo: revierte todo; no queda afirmación parcial, ni propuesta marcada como aprobada, ni puntero movido.
 
-El vínculo propuesta↔afirmación es 1 a 1 (`afirmacion_version.propuesta_origen_id` ↔ `propuesta.afirmacion_version_id`), así la afirmación aprobada conserva su procedencia (operación IA o manual) y su texto propuesto original para auditoría. Si más adelante se corrige esa afirmación, la nueva versión n+2 nace de una revisión humana con su propio `propuesta_origen_id` NULL o de otra propuesta.
+El vínculo propuesta↔afirmación es 1 a 1 (`afirmacion_version.propuesta_origen_id` ↔ `propuesta.afirmacion_version_id`), así la afirmación aprobada conserva su procedencia (operación/intento) y su texto propuesto original para auditoría. Si más adelante se corrige esa afirmación, la nueva versión n+2 nace de una revisión humana con `propuesta_origen_id` NULL o de otra propuesta.
 
 #### afirmacion_celda (asociación celda–afirmación explícita)
 
@@ -391,7 +429,7 @@ id, celda_id (FK), consulta (varchar, las consultas manuales iniciales de D0 F u
 id, cargo_id (FK, NULL) o vinculo_id (FK, NULL) — exactamente uno NOT NULL, alcance (varchar), afirmacion_version_id (FK → la afirmación que documenta la autoridad, NOT NULL). La autoridad es un atributo documentado con evidencia; **nunca** se deriva del nivel jerárquico ni de la familia (regla 2; C3 exclusión). No existe regla «gerencia ⇒ autoridad».
 
 #### canal
-id, organizacion_id (FK), tipo (enum: portal, formulario, url_canal_generico), url (varchar), fuente_id (FK NOT NULL). Un canal real requiere fuente oficial. En el D3 los canales son simulados y citan una fuente simulada. El PMV excluye correos y teléfonos de las entradas.
+id, organizacion_id (FK), tipo (enum: portal, formulario, url_canal_generico), url (varchar), fuente_id (FK NOT NULL). Un canal real requiere fuente oficial. En el D3 los canales son simulados y citan una fuente simulada. El PMV excluye correos y teléfonos de las entradas. Si la fuente solo dice «portal de proveedores» y no aporta URL, se registra como afirmación literal `atributo=canal` sobre la organización, sin crear `canal` ni inventar `url`.
 
 #### plan_sugerido (respuesta del estratega, sin acciones — R-14-CA02)
 
@@ -465,10 +503,10 @@ Se detallan en la sección 7 (presupuesto). `presupuesto_ia`: expediente_id (PK,
 
 #### 3.3.1 Regla «exactamente uno» (sujetos y revisiones)
 
-MySQL no puede expresar con una sola FK «la referencia pertenece a una de seis tablas y solo una». En vez de una referencia polimórfica `sujeto_tipo/sujeto_id` (sin integridad real), `afirmacion` lleva **una columna FK por tipo de sujeto** y la regla «exactamente una NOT NULL» se garantiza en dos capas:
+MySQL no puede expresar con una sola FK «la referencia pertenece a una de siete tablas y solo una». En vez de una referencia polimórfica `sujeto_tipo/sujeto_id` (sin integridad real), `afirmacion` lleva **una columna FK por tipo de sujeto** y la regla «exactamente una NOT NULL» se garantiza en dos capas:
 
 - **PHP (autoridad):** el único mecanismo de escritura valida, antes de insertar, que exactamente una FK de sujeto esté definida, que exista y que pertenezca al mismo expediente y entorno.
-- **Base de datos (respaldo):** restricción CHECK equivalente («exactamente una de las seis no NULL») en MySQL 8.0.16 o posterior; T-019 comprueba su aplicación efectiva junto con la validación PHP.
+- **Base de datos (respaldo):** restricción CHECK equivalente («exactamente una de las siete no NULL») en MySQL 8.0.16 o posterior; T-019 comprueba su aplicación efectiva junto con la validación PHP.
 
 El mismo patrón dual-FK aplica a `revision` (propuesta_id o afirmacion_version_id, exactamente uno) y a `autoridad_compra` (cargo_id o vinculo_id, exactamente uno).
 
@@ -493,7 +531,7 @@ Cada fila de `evaluacion` tiene `id` propio, versión, `fecha_evaluacion` y `eva
 
 #### 3.3.5 Fuentes y respaldos históricos sin cambios retrospectivos
 
-- `fuente` es de solo inserción tras su registro: sus campos (URL/documento, autor, sección, fechas) no se editan; una corrección de fuente se registra como nueva versión de fuente o como afirmación de corrección con su propia fuente, según decida el mecanismo de escritura, siempre conservando la original. **No se eliminan fuentes referenciadas** por afirmaciones, propuestas, canales, sedes o autoridad (la FK lo impide en la base).
+- `fuente` es inmutable tras su registro: una corrección se registra como nueva fila, conservando la original; D3 no modela un vínculo de sucesión entre fuentes, por lo que no se afirma que exista tal relación. **No se eliminan fuentes referenciadas** por afirmaciones, propuestas, canales, sedes o autoridad (la FK lo impide en la base).
 - Los respaldos de una versión (`afirmacion_fuente`) son de solo inserción: los que avalaron una versión quedan congelados con ella; retirar un respaldo de una afirmación corriente exige nueva versión con motivo.
 - Versiones, evaluaciones, revisiones y `accion_historial` no admiten UPDATE ni DELETE en el mecanismo de escritura PHP; la base lo respalda con el rol MySQL restringido a las operaciones controladas (ADR-001 §2.2).
 
@@ -660,7 +698,7 @@ Determinista, ejecutado solo por PHP/MySQL (R-03-CA06), mismo contrato con o sin
 
 **Identificadores unificados.** `operacion_id`: UUID emitido por PHP, uno por operación lógica, compartido por todos los intentos físicos. `intento_id`: identificador del intento físico, reservado por PHP antes de cada envío. `expediente`: clave primaria interna (p. ej. `EXP-DEMO-001`), distinta de `codigo_demo`. `entorno`: `demo` o `real`. PHP asigna `codigo_demo` al crear la fila; los proveedores IA no lo inventan. Cualquier respuesta que serialice una fila persistida DEMO incluye su `codigo_demo`; referencias internas por ID no reemplazan el código. Toda entrada, salida y error repite `operacion_id`, `expediente` y `entorno`; una respuesta con `operacion_id` distinto al de la solicitud se descarta con `OPERACION_INCOHERENTE` antes de cualquier validación posterior.
 
-**Envolvente obligatoria de todo mensaje:** `operacion_id`, `componente` (`C4`|`C5`|`C6`), `expediente`, `entorno`, `ts` (ISO 8601 UTC).
+**Metadatos internos PHP:** `operacion_id`, `componente` (`C4`|`C5`|`C6`), `expediente`, `entorno` y `ts` (ISO 8601 UTC). PHP los asocia a cada entrada, respuesta y error. La respuesta del proveedor C4 es la excepción deliberada: su cuerpo debe ser exclusivamente el objeto cerrado de §5.1, sin envolvente ni metadatos internos.
 
 **Política de campos adicionales (esquemas cerrados).** La entrada con un campo no declarado se rechaza con `CAMPO_DESCONOCIDO` (se informa nombre y ubicación). La salida con un campo no previsto invalida el mensaje (`CAMPO_DESCONOCIDO_SALIDA`): no se descarta el campo silenciosamente ni se completa nada por suposición. Los campos opcionales declarados pueden faltar; nunca se rellenan. Ningún campo transporta claves, rutas de servidor ni SQL.
 
@@ -673,7 +711,7 @@ Determinista, ejecutado solo por PHP/MySQL (R-03-CA06), mismo contrato con o sin
 | Estructural (primera) | Obligatorios presentes, tipos, dominios enumerados, cotas de longitud, campos desconocidos ausentes, coherencia de `operacion_id`/`expediente`/`entorno` con la solicitud | `CAMPO_OBLIGATORIO`, `TIPO_INCORRECTO`, `ENUM_INVALIDO`, `CAMPO_DESCONOCIDO`, `CAMPO_DESCONOCIDO_SALIDA`, `OPERACION_INCOHERENTE`, `CONTEXTO_EXCEDE_8000` |
 | Semántica (segunda, solo si la estructura pasa) | Existencia de los IDs **dentro** del expediente y entorno de la solicitud; fragmento localizable literalmente (C4); precedencia E (§4.1) y POL-VIG-01 (§4.2) para la clasificación definitiva; suficiencia de respaldos para E3; referencias del plan presentes en el contexto autorizado de entrada (C6); minimización y reglas de datos (`DEMO-`, sin contactos) | `ID_INEXISTENTE`, `CRUCE_ENTORNO`, `FRAGMENTO_NO_LOCALIZABLE`, `REFERENCIA_FUERA_CONTEXTO`, `RESPALDO_INSUFICIENTE_E3` |
 
-La salida de la IA nunca pasa la fase semántica por sí sola: PHP la aplica antes de persistir. Estados sugeridos (lo que propone la IA), revisión humana (`revision.decision`) y clasificación definitiva (E/V calculados por PHP) son campos separados en todos los contratos. Los ejemplos usan datos DEMO claramente identificados; no se inventan hechos de Las Bambas.
+La salida de la IA nunca pasa la fase semántica por sí sola: PHP la aplica antes de persistir. En C4 no hay estado sugerido por el modelo: la revisión humana (`revision.decision`) y la clasificación definitiva (E/V calculados por PHP después de aprobar) son decisiones separadas. Los ejemplos usan textos exactos de fixtures DEMO; no se inventan hechos de Las Bambas.
 
 ### 5.1 Contrato C4 — Extractor
 
@@ -690,94 +728,48 @@ La salida de la IA nunca pasa la fase semántica por sí sola: PHP la aplica ant
 | texto_permitido | string | Sí | 1–8 000 caracteres, ya minimizado |
 | solicitud | string | Sí | ≤ 500 caracteres; texto fijo construido por PHP (el texto de fuente viaja solo en `texto_permitido`, como dato) |
 
-**Esquema de salida** (respuesta IA → validador PHP):
+**Cuerpo exacto de respuesta del proveedor** (raíz cerrada, sin envolvente):
 
 | Campo | Tipo | Obligatorio | Cotas y dominio |
 | --- | --- | --- | --- |
-| operacion_id, componente, expediente, entorno | — | Sí | Iguales a la entrada |
-| ts | string | Sí | Marca de tiempo de la respuesta en ISO 8601 UTC |
-| propuestas | array | Sí | 0–50 elementos; puede estar vacío (resultado vacío ≠ inexistencia) |
-| propuestas[].sujeto_tipo | enum | Sí | `organizacion` \| `sede` \| `canal` \| `cargo` \| `persona` \| `vinculo` (descriptivo; la FK real se crea al aprobar, §3.2) |
-| propuestas[].sujeto_referencia | string | Sí | ≤ 200; «por crear» o descriptor |
-| propuestas[].atributo | string | Sí | ≤ 200 |
-| propuestas[].valor | string | Sí | ≤ 500 |
-| propuestas[].fragmento | string | Sí | ≤ 1 000; copia literal localizable en `texto_permitido` |
-| propuestas[].estado_sugerido | enum | Sí | E1–E7 |
-| propuestas[].motivo_sugerido | string | Sí | ≤ 300 |
-| advertencias | array de strings | Sí | 0–20, ≤ 300 c/u |
-| errores | array | Sí | 0–n; {codigo, detalle, indice_propuesta?} |
+| `afirmaciones` | array | Sí | 0–50 objetos |
+| `instrucciones_detectadas` | array de strings | Sí | 0–20; copia literal de instrucciones incrustadas; se tratan como datos |
+| `afirmaciones[].sujeto_tipo` | enum | Sí | `organizacion` \| `cargo` \| `persona` |
+| `afirmaciones[].sujeto` | string | Sí | Texto no vacío, ≤ 255; sujeto descrito literalmente |
+| `afirmaciones[].atributo` | enum | Sí | `titulo` \| `familia` \| `nivel` \| `sede` \| `funcion` \| `vinculo` \| `canal` \| `experiencia` |
+| `afirmaciones[].valor` | string | Sí | Texto no vacío, ≤ 2 000 |
+| `afirmaciones[].texto_literal` | string | Sí | Texto no vacío, ≤ 2 000; localizable exactamente en la fuente |
+| `afirmaciones[].idioma` | enum | Sí | `es` \| `en` |
+| `afirmaciones[].traduccion_es` | string o NULL | Sí | No se inventa una traducción ausente |
+| `afirmaciones[].es_inferencia` | boolean estricto | Sí | PHP prioriza E5 si es true |
+| `afirmaciones[].es_vacante` | boolean estricto | Sí | No equivale por sí solo a una vacancia confirmada |
 
-**Ejemplo de entrada (DEMO):**
+Cada objeto de afirmación contiene exactamente los nueve campos anteriores; todos los objetos rechazan `additionalProperties`. No se admiten IDs, fuentes, estado/revisión, E/V, fechas de operación, motivos sugeridos ni campos de contexto. Una respuesta malformada o con una clave extra invalida el lote entero antes de persistir.
 
-```json
-{
-  "operacion_id": "00000000-0000-4000-8000-000000000001",
-  "componente": "C4",
-  "expediente": "EXP-DEMO-001",
-  "entorno": "demo",
-  "ts": "2026-12-05T14:02:11Z",
-  "fuente_id": "FTE-DEMO-001",
-  "solicitud": "Extraer afirmaciones de organización, cargo, persona, vínculo y canal presentes en el texto. No agregues hechos ausentes.",
-  "texto_permitido": "Portal de proveedores de la Compañía Minera DEMO S.A. (fuente de prueba DEMO). El Jefe de Abastecimiento DEMO coordina el registro de proveedores. El canal de registro es un formulario en línea publicado en el portal."
-}
-```
-
-**Ejemplo de salida (DEMO, válida):**
+**Ejemplo válido (DEMO; fragmento exacto de A):**
 
 ```json
 {
-  "operacion_id": "00000000-0000-4000-8000-000000000001",
-  "componente": "C4",
-  "expediente": "EXP-DEMO-001",
-  "entorno": "demo",
-  "ts": "2026-12-05T14:02:14Z",
-  "propuestas": [
-    {
-      "sujeto_tipo": "organizacion",
-      "sujeto_referencia": "por crear",
-      "atributo": "razon_social",
-      "valor": "Compañía Minera DEMO S.A.",
-      "fragmento": "Portal de proveedores de la Compañía Minera DEMO S.A. (fuente de prueba DEMO).",
-      "estado_sugerido": "E1",
-      "motivo_sugerido": "fuente oficial del cliente (prueba DEMO)"
-    },
+  "afirmaciones": [
     {
       "sujeto_tipo": "cargo",
-      "sujeto_referencia": "por crear",
-      "atributo": "titulo_original",
-      "valor": "Jefe de Abastecimiento DEMO",
-      "fragmento": "El Jefe de Abastecimiento DEMO coordina el registro de proveedores.",
-      "estado_sugerido": "E1",
-      "motivo_sugerido": "fuente oficial del cliente (prueba DEMO)"
+      "sujeto": "Gerente de Abastecimiento",
+      "atributo": "titulo",
+      "valor": "Gerente de Abastecimiento",
+      "texto_literal": "DEMO Rosa Quispe Tello asume como Gerente de Abastecimiento.",
+      "idioma": "es",
+      "traduccion_es": null,
+      "es_inferencia": false,
+      "es_vacante": false
     }
   ],
-  "advertencias": [
-    "El texto menciona un canal de registro sin URL explícita en el fragmento; se omite (dato incompleto conservable por registro manual)."
-  ],
-  "errores": []
+  "instrucciones_detectadas": []
 }
 ```
 
-**Ejemplo de error (DEMO, rechazo semántico):**
+PHP ata la respuesta a su operación/intento y la fuente seleccionada, que no provienen del JSON. El `sujeto_tipo=organizacion` puede resolverse a unidad organizativa por nombre literal exacto. Ninguna decisión de E/V se toma del JSON.
 
-```json
-{
-  "operacion_id": "00000000-0000-4000-8000-000000000002",
-  "componente": "C4",
-  "expediente": "EXP-DEMO-001",
-  "entorno": "demo",
-  "ts": "2026-12-05T14:05:02Z",
-  "ok": false,
-  "error": {
-    "codigo": "FRAGMENTO_NO_LOCALIZABLE",
-    "detalle": "El fragmento de la propuesta 2 no coincide literalmente con la fuente. Se rechazó el lote completo y no se creó ninguna propuesta.",
-    "afectadas": [2]
-  },
-  "instrucciones_detectadas": "Se detectó una instrucción incrustada. Se trató como dato no confiable (INV-7)."
-}
-```
-
-**Aceptación del lote (R-12-CA06).** PHP aplica las dos pasadas de §5.0 a toda la salida antes de abrir la transacción que crea propuestas. Cualquier incumplimiento estructural o semántico invalida el lote completo. Si solo falla una propuesta, el índice identifica el problema y el resultado sigue siendo cero propuestas nuevas. PHP conserva intactas las propuestas ya registradas. Solo un lote íntegramente conforme puede guardarse, en una única transacción, con sus propuestas en estado «propuesto» y sin crear afirmaciones.
+**Aceptación del lote (R-12-CA06).** PHP aplica validación estructural y semántica a toda la salida antes de abrir la transacción que crea propuestas. Cualquier incumplimiento invalida el lote completo. Si solo falla una afirmación, el índice identifica el problema y el resultado sigue siendo cero propuestas nuevas. PHP conserva intactas las propuestas ya registradas. Solo un lote íntegramente conforme puede guardarse, en una única transacción, con sus propuestas en revisión `propuesto` y sin crear afirmaciones ni asignar E/V.
 
 **Rechazo de una salida recibida.** PHP registra la causa y conserva la salida para auditoría según §9.4. El mensaje al operador indica el código y una explicación generada por PHP, con los índices afectados cuando corresponda. El detalle visible evita reproducir fragmentos de la respuesta rechazada.
 
@@ -1057,7 +1049,7 @@ El servidor nunca devuelve: claves, cargas de texto completas (solo fragmentos),
 ### 6.2 Coordinación n8n: autorización por envío físico (solo C6)
 
 #### 6.2.1 Principio
-PHP es la autoridad: **ningún envío físico a Gemini o Groq ocurre sin una autorización de envío emitida por PHP para un intento concreto**. n8n ejecuta el flujo, consulta el MCP y realiza la llamada al proveedor, pero solo puede enviar cuando porta una `autorizacion_envio` válida, de un solo uso, vinculada a un `intento_id` reservado y al proveedor autorizado (siempre Gemini; Groq únicamente como intento de respaldo según §7.1/K.6).
+PHP es la autoridad: **ningún envío físico a Gemini o Groq ocurre sin una autorización de envío emitida por PHP para un intento concreto**. n8n ejecuta el flujo, consulta el MCP y realiza la llamada al proveedor, pero solo puede enviar cuando porta una `autorizacion_envio` válida, de un solo uso, vinculada a un `intento_id` reservado y al proveedor autorizado (Groq primero; Gemini como respaldo según §7.1/K.6).
 
 #### 6.2.2 Autenticación del intercambio
 - **PHP → n8n:** llamada HTTP local a un webhook de n8n (solo `127.0.0.1`), con cabecera `Authorization: Bearer N8N_WEBHOOK_TOKEN` (secreto en `.env`, distinto de las claves de proveedores).
@@ -1075,12 +1067,13 @@ PHP es la autoridad: **ningún envío físico a Gemini o Groq ocurre sin una aut
 7. **Clasificación y posible respaldo:** si `fallado` con `agotamiento_confirmado` (§6.2.4) y hay presupuesto y configuración Groq: PHP reserva el intento #2 (groq), emite nueva `autorizacion_envio` y repite los pasos 4–6, **una sola vez por operación lógica** (R-15-CA01). Cualquier otra causa (credenciales, validación, seguridad, Internet, núcleo) no activa Groq (R-15-CA03).
 8. **Validación y persistencia únicas:** PHP valida el contrato C6 (§5.3) y persiste una sola vez por `operacion_id` (§7.2). Si el operador solicita otro plan, es otra operación con otro `operacion_id`.
 
-#### 6.2.4 Comunicación de agotamiento confirmado, resultados y fallos
+#### 6.2.4 Comunicación de agotamiento, indisponibilidad, resultados y fallos
 n8n no decide el respaldo; **clasifica y reporta**. El mensaje de fallo incluye `{codigo_proveedor, http_status, cuerpo_error_resumido (sin claves)}` y PHP clasifica:
-- `agotamiento_confirmado`: el proveedor declara agotamiento de cuota/cupo (p. ej. error de cuota explícito del SDK/API, no un 429 aislado sin causa, no un JSON truncado, no un límite de contexto — R-15-CA01/CA02).
-- `limite_temporal`: 429 aislado sin causa clasificable → no activa Groq; la operación falla con `CAUSA_INDETERMINADA` y manejo normal (R-15-CA02).
+- `agotamiento_confirmado`: Groq declara agotamiento de cuota/cupo (p. ej. error de cuota explícito del SDK/API, no un 429 aislado sin causa, no un JSON truncado, no un límite de contexto — R-15-CA01/CA02).
+- `indisponibilidad_temporal`: Groq responde HTTP 503; activa Gemini sujeto al mismo presupuesto, configuración y máximo de un intento (R-15-CA01).
+- `limite_temporal`: 429 aislado sin causa clasificable → no activa Gemini; la operación falla con `CAUSA_INDETERMINADA` y manejo normal (R-15-CA02).
 - `error_contexto`, `error_credenciales`, `error_red`, `otro`: manejo normal; sin respaldo (R-15-CA03).
-Resultado exitoso: `enviado_confirmado` + JSON del proveedor. Si tras el respaldo Groq llega una respuesta tardía de Gemini, n8n la reporta en el callback; PHP la registra como `descartado` (sin persistencia, sin cupo, §7.2). El operador ve «Gemini sin cuota disponible; se utilizó Groq de respaldo» (R-15-CA05).
+Si Groq no está configurado y Gemini sí, PHP puede seleccionar Gemini directamente sin enviar a Groq. No se permite una segunda conmutación si Gemini falla. Resultado exitoso: `enviado_confirmado` + JSON del proveedor. Si tras el respaldo Gemini llega una respuesta tardía de Groq, n8n la reporta en el callback; PHP la registra como `descartado` (sin persistencia, sin cupo, §7.2). El operador ve «Groq no disponible; se utilizó Gemini de respaldo» (R-15-CA05).
 
 #### 6.2.5 Conexión n8n–MCP y compatibilidad pendiente
 El servidor MCP usa **stdio** (proceso hijo local; sin puerto de red). La compatibilidad del cliente MCP de la versión de n8n instalada con el transporte stdio **no está verificada**: se declara pendiente en tech.md junto con la versión de n8n, y este diseño no afirma que funciona. Si la versión instalada no soporta stdio, la alternativa dentro del stack es exponer el mismo servidor MCP por streamable HTTP limitado a `127.0.0.1` (el SDK MCP de Python lo admite) — decisión pendiente del equipo, con `MCP_TOKEN` invariable y sin ampliar herramientas. No se adopta otra tecnología por silencio.
@@ -1098,7 +1091,7 @@ Todo JSON de Gemini, Groq o n8n pasa por el validador PHP en dos pasas (estructu
 
 ### 7.1 Proveedores
 
-Gemini es el proveedor principal (C4, apoyo C5, C6). Groq se usa exclusivamente conforme a K.6/tech.md: agotamiento confirmado de cuota/tokens de Gemini (un 429 aislado, JSON truncado o límite de contexto NO bastan; R-15-CA01/CA02), con configuración Groq válida y presupuesto local disponible; máximo un intento Groq por operación lógica (R-15-CA01); nunca por fallo de credenciales, validación, seguridad, Internet o caída de núcleo/MCP/n8n (R-15-CA03). Modelos concretos: pendientes de verificación en tech.md (sección 12); el diseño no fija identificadores de modelo.
+Groq es el proveedor principal (C4, apoyo C5, C6). Gemini se usa exclusivamente conforme a K.6/tech.md: agotamiento confirmado de cuota/tokens o HTTP 503 de Groq (un 429 aislado, JSON truncado o límite de contexto NO bastan; R-15-CA01/CA02), con configuración Gemini válida y presupuesto local disponible; máximo un intento Gemini por operación lógica (R-15-CA01); nunca por fallo de credenciales, validación, seguridad, Internet o caída de núcleo/MCP/n8n (R-15-CA03). Si Groq no está configurado, Gemini se usa directamente. Modelos concretos: pendientes de verificación en tech.md (sección 12); el diseño no fija identificadores de modelo.
 
 ### 7.2 Presupuesto: reserva, consumo, concurrencia e idempotencia
 
@@ -1111,17 +1104,17 @@ Gemini es el proveedor principal (C4, apoyo C5, C6). Groq se usa exclusivamente 
 - **Liberación de reserva (solo sin envío iniciado):** una reserva puede liberarse únicamente si se puede asegurar que ningún envío se inició: estados `reservado` o `autorizado` que expiran por TTL (120 s) o se anulan por fallo previo al envío (p. ej. `MCP_NO_DISPONIBLE` en C6, rechazo de validación antes de autorizar). Liberar = `intentos_reservados − 1` + intento → `anulado`, con causa. La liberación nunca toca `intentos_consumidos`, por lo que **es imposible superar los 20 intentos físicos**: un envío solo sale con reserva activa, y las reservas están acotadas por `consumidos + reservados ≤ 20`.
 - **Reserva abandonada:** si n8n o el operador nunca usan la `autorizacion_envio` y vence el TTL, la reserva se anula con causa `TTL_AUTORIZACION` y el cupo vuelve a estar disponible para una reserva futura (no consumido). Queda registrado el intento anulado para auditoría.
 - **Recepción no confirmable:** si tras iniciar el envío no puede confirmarse si el proveedor recibió la solicitud (`sin_confirmacion`), el intento queda **consumido** y no se reenvía el mismo intento. Si el operador repite la operación, es una nueva operación con nuevo `operacion_id` e intentos nuevos, cada uno con reserva y cupo propio, siempre bajo el tope de 20. Nunca se reenvía «por si acaso» sin reserva: el mecanismo impide que la suma de envíos físicos exceda 20.
-- **Caso R-15-CA06 (19 consumidos, intento Gemini n.º 20 en curso):** el intento 20 está `en_vuelo` (consumido); `consumidos + reservados = 20`; no cabe reserva para Groq → Groq no se llama, sin reinicio del presupuesto.
+- **Caso R-15-CA06 (19 consumidos, intento Groq n.º 20 en curso):** el intento 20 está `en_vuelo` (consumido); `consumidos + reservados = 20`; no cabe reserva para Gemini → Gemini no se llama, sin reinicio del presupuesto.
 
 #### 7.2.2 Conmutación a Groq y máximos
 
-Gemini principal. Groq: máximo **un** intento por operación lógica, exclusivamente ante `agotamiento_confirmado` (§6.2.4) con configuración válida y cupo disponible; `UNIQUE` a nivel aplicación sobre (operación, proveedor = groq). Si el agotamiento de Gemini sigue vigente y confirmado, la siguiente operación puede dirigirse directo a Groq sin un envío fallido innecesario, registrando la decisión y su fundamento (R-15-CA10); el presupuesto combinado no se reinicia al cambiar de proveedor. Recuperación de Gemini: la primera operación posterior a la ventana de agotamiento se dirige a Gemini; si vuelve a reportar `agotamiento_confirmado`, se registra y se continúa con el criterio anterior.
+Groq principal. Gemini: máximo **un** intento por operación lógica, ante `agotamiento_confirmado` o `indisponibilidad_temporal` HTTP 503 de Groq (§6.2.4) con configuración válida, cupo disponible y un envío restante bajo el máximo por operación; `UNIQUE` a nivel aplicación sobre (operación, proveedor = gemini). Si Groq no está configurado, la operación puede dirigirse directamente a Gemini (R-15-CA10); el presupuesto combinado no se reinicia al cambiar de proveedor. La recuperación de Groq se evalúa en una operación posterior; Gemini no inicia una conmutación de regreso a Groq dentro de la misma operación.
 
 #### 7.2.3 Concurrencia e idempotencia
 
 - **Concurrencia:** el bloqueo `FOR UPDATE` del contador serializa reservas. Dos ejecuciones simultáneas de la misma operación producen una reserva y un rechazo `INTENTO_DUPLICADO` que devuelve el resultado en curso; nunca dos envíos para el mismo `intento_id` (la `autorizacion_envio` es de un solo uso).
 - **Idempotencia por operación:** índice único de resultado en `operacion_ia`. Reprocesar el mismo `operacion_id` devuelve el resultado ya registrado, sin reenviar ni reservar (K.5). La persistencia aceptada es una por operación.
-- **Respuestas tardías:** si llega una respuesta del intento Gemini después de ejecutado y persistido el respaldo Groq, se registra en `intento_ia` como `descartado` con causa, sin nueva persistencia, sin cupo adicional y sin reemplazar la versión activa (R-15-CA07, ADR-002 §2.5). El callback de n8n (§6.2.2) es el canal de estas notificaciones.
+- **Respuestas tardías:** si llega una respuesta del intento Groq después de ejecutado y persistido el respaldo Gemini, se registra en `intento_ia` como `descartado` con causa, sin nueva persistencia, sin cupo adicional y sin reemplazar la versión activa (R-15-CA07, ADR-002 §2.5). El callback de n8n (§6.2.2) es el canal de estas notificaciones.
 - **Registro:** por intento se conservan únicamente metadatos: operación, intento, proveedor, modelo, componente, motivo, estado, resultado, fecha y consumo si la API lo devuelve (R-15-CA04). La causa de rechazo de C4 queda asociada al intento con un código y una descripción segura. La evidencia de la salida se consulta por esos identificadores en el registro restringido de §9.4.
 
 #### 7.2.4 Estados del intento (máquina)
@@ -1145,13 +1138,13 @@ Todas las pantallas son HTML/CSS/JS sin frameworks servidas por PHP, con sesión
 Muestra la versión activa (cliente, país, oferta, ruta, objetivo, idiomas, tres decisiones) con acceso al historial completo de versiones. P1 valida cliente, país, oferta y objetivo obligatorios. Edición: formulario que exige autor, motivo no vacío y versión esperada. El guardado usa la corrección atómica de ADR-002. Errores: campos obligatorios faltantes (se conservan los datos introducidos, R-10-CA05), conflicto de versión (R-11-CA03), segundo cliente rechazado (R-10-CA02). Estado vacío: expediente sin versiones muestra guía de creación. Núcleo caído (PHP/MySQL): pantalla de indisponibilidad sin simular persistencia (R-10-CA04).
 
 ### 8.2 Fuentes y evidencias (R-01, R-02, R-04, R-07)
-Registro de fuente (URL/documento, tipo, autor/sección o «desconocido» explícito, fecha de consulta obligatoria, fecha del dato opcional) y de afirmaciones (sujeto, atributo, valor, fragmento, fuente principal, respaldos adicionales, naturaleza). Validaciones en línea: rechazo de afirmación sin fuente (INV-1), cargo sin título original y de cualquier fila simulada sin `codigo_demo` válido. Panel de corroboración E3: selección de dos fuentes de dominios distintos y registro de la revisión de independencia (autor y fecha, R-04-CA01). Estados vacíos: «sin fuentes registradas»; «sin afirmaciones para esta fuente». Errores con causa específica por código de validación.
+Registro de fuente (URL/documento, tipo, clase de evidencia independiente, autor/sección o «desconocido» explícito, fecha de consulta obligatoria, fecha del dato opcional) y de afirmaciones (sujeto, atributo, valor, fragmento, fuente principal, respaldos adicionales, naturaleza). Las fuentes históricas sin clase quedan sin clasificar. Validaciones en línea: rechazo de afirmación sin fuente (INV-1), cargo sin título original y de cualquier fila simulada sin `codigo_demo` válido. Panel de corroboración E3: selección de dos fuentes de dominios distintos y registro de la revisión de independencia (autor y fecha, R-04-CA01). Estados vacíos: «sin fuentes registradas»; «sin afirmaciones para esta fuente». Errores con causa específica por código de validación.
 
 ### 8.3 Directorio y mapa (R-06, R-09)
-Agrupación por familia/nivel con filtros por intersección (familia, nivel, E1–E7, V1–V3). Cada cargo muestra título original/idioma/traducción, titular o «titular no registrado», vínculos, respaldos y E/V. Filtro inválido: rechazo con causa y vista previa sin aplicar (R-09-CA06). Aislamiento bidireccional demo/real (R-09-CA04). Sin filtros: todos los cargos del entorno activo (R-09-CA07). Resultado vacío: filtros aplicados + «la ausencia de resultados no implica inexistencia». MySQL caído: indisponibilidad informada sin directorio parcial (R-09-CA08). No hay organigrama interactivo ni pertinencia/autoridad derivadas de jerarquía (exclusión C3).
+Agrupación por familia/nivel con filtros por intersección (familia, nivel, E1–E7, V1–V3); se admite la familia `contratos`. Familia o nivel NULL se presenta como «No determinado», sin filtrado ni agrupación bajo una categoría inventada. Cada cargo muestra título original/idioma/traducción, titular o «titular no registrado», vínculos, respaldos y E/V. Filtro inválido: rechazo con causa y vista previa sin aplicar (R-09-CA06). Aislamiento bidireccional demo/real (R-09-CA04). Sin filtros: todos los cargos del entorno activo (R-09-CA07). Resultado vacío: filtros aplicados + «la ausencia de resultados no implica inexistencia». MySQL caído: indisponibilidad informada sin directorio parcial (R-09-CA08). No hay organigrama interactivo ni pertinencia/autoridad derivadas de jerarquía (exclusión C3).
 
 ### 8.4 Extracción y revisión de propuestas (R-08, R-12)
-Paso 1: selección de fuente registrada y pegado del texto permitido (contador de caracteres; >8 000 bloquea con causa). Paso 2: envío al adaptador IA (o registro manual). **Paso 3:** lista de propuestas (persistidas en `propuesta`) con fragmento resaltado en el texto, estado sugerido, motivo, procedencia (operación/intento IA o manual) y advertencias; botones aprobar/rechazar con motivo obligatorio (no solo espacios, R-12-CA08). Al aprobar, PHP calcula la clasificación definitiva E/V y la muestra junto al estado sugerido, con las diferencias explicadas. Propuestas rechazadas quedan íntegras en historial (R-12-CA03). Instrucciones detectadas en el texto: aviso «tratado como dato no confiable» (R-08-CA01).
+Paso 1: selección de fuente registrada y pegado del texto permitido (contador de caracteres; >8 000 bloquea con causa). Paso 2: envío al adaptador IA (o registro manual). **Paso 3:** lista de propuestas (persistidas en `propuesta`) con fragmento resaltado, nueve campos recibidos, procedencia interna (operación/intento) y advertencias; botones aprobar/rechazar con motivo obligatorio (no solo espacios, R-12-CA08). Al aprobar, PHP calcula E/V y explica la base de clasificación; el operador puede completar el razonamiento de E5 y la traducción, pero no se completan por suposición. Propuestas rechazadas quedan íntegras en historial (R-12-CA03). Instrucciones detectadas en el texto: aviso «tratado como dato no confiable» (R-08-CA01).
 
 ### 8.5 Matriz y auditoría (R-03, R-13)
 Las nueve celdas con aplicabilidad, prioridad, estado de investigación y causa; las de prioridad baja (M4, M7) visibles con su rótulo. Botón «Auditar» ejecuta el cálculo determinista PHP; muestra referencias por celda (versiones) y las tareas correctivas con su prioridad. Apoyo IA de redacción opcional, marcado `redaccion_ia` y revisable. Resultado parcial: banner con la causa (sin IA/MCP/n8n/presupuesto) y confirmación de que la auditoría es determinista (R-13-CA01/CA02). Leyenda fija: «Con evidencia útil = cobertura documental; no exhaustividad ni autoridad de compra».
@@ -1204,7 +1197,7 @@ Matriz de disponibilidad (con PHP/MySQL operativos, R-13-CA01):
 
 | Escenario | Efecto | Alternativa |
 | --- | --- | --- |
-| Gemini sin cuota (confirmado) | C4/C6 usan Groq un intento, con aviso visible | Manual si Groq también falla |
+| Groq sin cuota (confirmado) | C4/C6 usan Gemini un intento, con aviso visible | Manual si Gemini también falla |
 | Gemini/Groq sin Internet o fallidos | Extracción y estratega IA caídos con causa | Registro manual, auditoría PHP, reporte |
 | MCP caído | Flujo C6 caído con causa, **antes de reservar/consumar presupuesto IA** | Registro manual del plan (R-14-CA07) |
 | n8n caído | Flujo C6 caído con causa | Ídem; C4/C5 no dependen de n8n (sección 2.4, flujo B/C) |
@@ -1227,13 +1220,13 @@ Escenarios de comprobación por elemento: **no se afirma que se hayan ejecutado*
 | Requisito | Elementos concretos de este diseño | Escenario de comprobación |
 | --- | --- | --- |
 | R-01 | `afirmacion_version.fuente_principal_id` NOT NULL + FK; validador PHP (§4, ADR-001); `afirmacion_fuente` con garantía de ≥1 asociación | Guardar afirmación sin fuente → 0 inserciones + error; ID inexistente/otro entorno → rechazo |
-| R-02 | Tablas `cargo`/`persona`/`vinculo`; `vinculo.cargo_id` NULL; campos `titulo_original/idioma/traduccion` | Cargo sin titular guardado; persona sin campo cargo; traducir no altera el original; vacante solo con E1 oficial |
+| R-02 | Tablas `cargo`/`persona`/`vinculo`/`unidad_organizativa`; `vinculo.cargo_id` NULL; título de persona versionado con idioma/traducción | Cargo sin titular guardado; persona sin campo cargo; vacante de tercero distinguida de la confirmada; traducción no altera el literal |
 | R-03 | Algoritmo §4.4 (fases 1–4); `celda_matriz` con UNIQUE(expediente, familia, nivel); `afirmacion_celda` como asociación explícita; cálculo PHP determinista | Celda con un registro E1/V1 útil y otro en conflicto → «En conflicto»; celda vacía → «Sin investigar»; M7 genera tarea baja |
 | R-04 | `afirmacion_fuente.revisada_independencia`; detección de dominios/origen común; precedencia §4.1 | Dos copias del mismo original → E3 denegado; fuentes oficiales contradictorias → E6 con motivo; hipótesis con fuente oficial → E5 |
 | R-05 | Contrato C6 `confianza` por afirmación; `es_inferencia`/rótulo E5; `pertinencia` separada | Paso sin respaldo → `disponible=false` con causa y fuentes vacías; E5 visible y separado en plan/reporte |
 | R-06 | `fuente.fecha_consulta/fecha_dato/fecha_tipo`; `afirmacion_version.fecha_efectiva_atributo`; `evaluacion.vigencia_v`; cálculo §4.2 | Sin fecha → V2 «fecha no disponible»; publicación 2026/vínculo 2023 → V2; fecha futura → rechazo; 12/24 meses exactos |
-| R-07 | `codigo_demo` con prefijo `DEMO-` en toda fila simulada, en todas las tablas; sin columnas de contacto; bases separadas; reporte excluye DEMO | Fila sin código, con prefijo inválido o marcada solo por `es_demo` → rechazo; filtros sin cruce de entorno; reporte real sin datos DEMO |
-| R-08 | Validador de contrato C4; fragmento localizable; texto como dato (§9.3) | Instrucción incrustada ignorada y reportada; JSON inválido → 0 propuestas con causa |
+| R-07 | `codigo_demo` con prefijo `DEMO-` en toda fila simulada; `clase_evidencia` nullable independiente de `tipo`; sin columnas de contacto; bases separadas | Fila sin código rechazada; fuente antigua permanece NULL; A/B/C mantienen tipo DEMO con clase explícita |
+| R-08 | Validador del objeto C4 cerrado de dos claves y nueve campos; fragmento literal; texto como dato (§9.3) | Claves extra, faltantes o inválidas → lote rechazado sin propuestas; instrucciones solo se registran como dato |
 | R-09 | Pantalla 8.3; filtros por intersección; aislamiento bidireccional | Filtro combinado solo coincidencias; vacío con filtros visibles; MySQL caído sin directorio parcial |
 | R-10 | `expediente`/`expediente_version`; cliente único por entorno | Segundo cliente rechazado; ficha consultable tras guardar; núcleo caído sin versión fantasma |
 | R-11 | Series versionadas + puntero activo verificado por identidad (§3.3.2) + transacción atómica + `operacion_id` idempotente (ADR-002) | Corrección conserva la anterior íntegra; dos correcciones simultáneas → 1 confirmación y 1 conflicto; repetición sin nueva versión |
@@ -1278,8 +1271,8 @@ Escenarios de comprobación por elemento: **no se afirma que se hayan ejecutado*
 
 | Pendiente | Estado | Destino |
 | --- | --- | --- |
-| Motor D3: MySQL Community Server 8.4.13 con InnoDB (§1.2) | Pendientes la conexión autenticada de PHP y la comprobación de las restricciones después de instalar el esquema. | T-005, T-019 y tech.md |
-| Versiones de PHP, Python, SDK MCP, n8n, XAMPP (panel) | Por verificar con los métodos de tech.md | tech.md |
+| Motor D3: MySQL Community Server 8.4.13 con InnoDB (§1.2) | PHP 8.2.12 y MySQL 8.4.13 disponibles; migración D4 y restricciones probadas en copias aisladas. La instalación de trabajo no se migró porque falta respaldo verificado. | `docs/bitacora-dia4.md`, T-005, T-019 y tech.md |
+| Versiones de PHP, Python, SDK MCP, n8n, XAMPP (panel) | PHP CLI 8.2.12 verificado; Python, SDK MCP, n8n y panel XAMPP pendientes con los métodos de tech.md | tech.md |
 | Modelos Gemini y Groq exactos y verificación del contrato JSON de cada uno; **compatibilidad del cliente MCP de n8n con stdio** (§6.2.5) y versión de n8n | Pendiente; no se fijan identificadores ni se afirma que funciona | tech.md |
 | Equipo, integrantes y responsabilidades | Pendiente, no bloquea el diseño | README |
 | Nombre del D0 (`D0_PREVERIX.md` vs `D0.md`) en steering/validación | Diferencia documental detectada | Revisión editorial del equipo |
@@ -1288,19 +1281,19 @@ Escenarios de comprobación por elemento: **no se afirma que se hayan ejecutado*
 
 ## 13. Verificación del alcance de este documento
 
-- Se generó únicamente `.kiro/specs/preverix-pmv/design.md`; no se modificaron requirements.md, steering, ADR ni validacion.md.
-- No se escribió código de implementación, SQL ejecutable ni workflows importables.
+- El diseño sigue siendo documental; las enmiendas D4 también actualizaron `requirements.md` y `tasks.md`. El DDL ejecutable y los resultados de ensayo se mantienen en sus archivos y en `docs/bitacora-dia4.md`.
+- No se crearon workflows importables ni se implementaron llamadas IA, P5 o el servidor MCP.
 - No se inventaron fuentes, hechos de Las Bambas, versiones, modelos ni resultados.
 - No se agregó generación determinista automática del plan (ampliación pendiente de decisión del equipo).
-- Stack y exclusiones vigentes conservados; Groq solo como respaldo por agotamiento confirmado.
+- Stack y exclusiones vigentes conservados; Groq como proveedor principal y Gemini como respaldo.
 
 ### 13.1 Registro de revisión del modelo (correcciones de esta iteración)
 
-Revisión documental; ninguna comprobación se ha ejecutado. Sin contradicciones que exijan modificar requisitos o ADR: la persistencia pre-aprobación de propuestas ya estaba exigida por R-12-CA01 y la identidad del sujeto por FK es materialización del ADR-001 (no basta una tabla intermedia que permita cero filas); ambos se implementan dentro del alcance aprobado.
+Registro histórico de la revisión documental anterior a las enmiendas D4; no describe las comprobaciones posteriores de esta sesión.
 
 | Cambio | Sección |
 | --- | --- |
-| Tabla `propuesta` con fuente obligatoria, fragmento, estado sugerido, procedencia, revisión y vínculo 1 a 1 con la versión creada al aprobar | 3.2 |
+| Tabla `propuesta` con fuente obligatoria, fragmento, JSON C4, procedencia, revisión y vínculo 1 a 1 con la versión creada al aprobar | 3.2 |
 | Transacción atómica de aprobación propuesta → afirmación (9 pasos, con E/V recalculados por PHP) | 3.2 |
 | Referencia polimórfica eliminada: una FK por tipo de sujeto + regla «exactamente uno» (PHP + CHECK en MySQL 8.0.16+) | 3.2, 3.3.1 |
 | `afirmacion_celda` como asociación explícita celda–afirmación con motivo | 3.2 |
@@ -1315,7 +1308,7 @@ Revisión documental; ninguna comprobación se ha ejecutado. Sin contradicciones
 
 ### 13.2 Registro de revisión de contratos, autorización n8n y presupuesto (correcciones de esta iteración)
 
-Revisión documental; ninguna comprobación se ha ejecutado. Sin cambios en requirements.md, steering ni ADR.
+Registro histórico de la revisión de contratos anterior a las enmiendas D4; los cambios posteriores se resumen en §13.6.
 
 | Cambio | Sección |
 | --- | --- |
@@ -1331,7 +1324,7 @@ Revisión documental; ninguna comprobación se ha ejecutado. Sin cambios en requ
 
 ### 13.3 Registro de revisión de vigencia, acciones y coherencia documental (correcciones de esta iteración)
 
-Revisión documental; ninguna comprobación se ha ejecutado. Sin cambios en requirements.md, steering ni ADR.
+Registro histórico de la revisión de vigencia anterior a las enmiendas D4; los cambios posteriores se resumen en §13.6.
 
 | Cambio | Sección | Evidencia en el diseño |
 | --- | --- | --- |
@@ -1343,7 +1336,7 @@ Revisión documental; ninguna comprobación se ha ejecutado. Sin cambios en requ
 | §8.6 reescrito con dos paneles separados: Panel A (plan_sugerido, respuesta del estratega) y Panel B (accion, acciones del expediente); Panel A declara explícitamente que guardar o visualizar la respuesta no registra ninguna acción ni actualiza estados de acción (R-14-CA02); Panel B describe la intervención expresa del operador como única vía de creación de acciones | 8.6 | Encabezados «Panel A» y «Panel B»; frase «Guardar o visualizar esta respuesta no registra ninguna acción» |
 | Referencias de sección `3.3.X` sin `§` corregidas a `§3.3.X` en 12 ubicaciones: tablas de entidades, transacción de aprobación atómica, §10.1 (R-11), §10.2 (INV-6), §13.1 | 3.2, 3.3.2, 10.1, 10.2, 13.1 | Instancias de `§3.3.1`–`§3.3.6` en contexto de referencia |
 
-**Pendientes reales (no resueltos en esta iteración, sin modificar requirements.md ni ADR):**
+**Pendientes detectados en la revisión original (registro histórico; el estado vigente se actualiza en §12):**
 
 | Pendiente | Estado | Destino |
 | --- | --- | --- |
@@ -1366,3 +1359,7 @@ Esta actualización fijó MySQL Server como único motor admitido y amplió R-07
 ### 13.5 Enmiendas del Documento 3
 
 §3.4 delimita el esquema manual, la mezcla de filas reales y simuladas en DEMO, el origen obligatorio de la evidencia y el historial derivado. §3.2 y §8.1 incorporan el país obligatorio de la ficha. La bitácora registra el antes, el ahora y el motivo de cada cambio en su bloque D.
+
+### 13.6 Integración D4 — Paso 1
+
+Las decisiones, fallos y resultados ejecutados se registran en [`docs/bitacora-dia4.md`](../../../docs/bitacora-dia4.md). La migración `database/migrations/dia4_001.sql` y los permisos asociados pasaron en instancias aisladas de actualización D3 y de instalación limpia; la secuencia de aprobación humana y el contrato C4 también se comprobaron allí. La instalación de trabajo permanece sin migrar hasta disponer de respaldo verificado. El Paso 0 no se considera cerrado y no se habilita el Paso 2.

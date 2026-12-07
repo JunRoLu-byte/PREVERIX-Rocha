@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["afirmaciones", "instrucciones_detectadas"],
+  "properties": {
+    "afirmaciones": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sujeto_tipo", "sujeto", "atributo", "valor", "texto_literal", "idioma", "traduccion_es", "es_inferencia", "es_vacante"],
+        "properties": {
+          "sujeto_tipo": {"type": "string", "enum": ["organizacion", "cargo", "persona"]},
+          "sujeto": {"type": "string", "minLength": 1, "maxLength": 255},
+          "atributo": {"type": "string", "enum": ["titulo", "familia", "nivel", "sede", "funcion", "vinculo", "canal", "experiencia"]},
+          "valor": {"type": "string", "minLength": 1, "maxLength": 4000},
+          "texto_literal": {"type": "string", "minLength": 1, "maxLength": 8000},
+          "idioma": {"type": "string", "enum": ["es", "en"]},
+          "traduccion_es": {"type": ["string", "null"], "maxLength": 255},
+          "es_inferencia": {"type": "boolean"},
+          "es_vacante": {"type": "boolean"}
+        }
+      }
+    },
+    "instrucciones_detectadas": {"type": "array", "maxItems": 50, "items": {"type": "string", "minLength": 1, "maxLength": 8000}}
+  }
+}

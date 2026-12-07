@@ -22,7 +22,7 @@ Se cotejaron R-01 a R-08 del D0 §E y R-09 a R-15 del D0 §J con los criterios, 
 | R-12 | Propuestas antes de aprobación, revisión humana y rechazo completo de salidas inválidas. | R-12-CA01 a R-12-CA08 | §3.2 (`propuesta` y `revision`); §§5.1, 8.4 y 9.4 | T-041, T-042, T-043, T-044, T-048 | Verificado. El diseño ya recoge el rechazo íntegro y la evidencia de auditoría restringida. |
 | R-13 | Auditor determinista, continuidad y resultado parcial con causa. | R-13-CA01 a R-13-CA07 | §§4.4, 5.2, 7.2, 8.5 y 9.5 | T-045, T-046, T-053, T-055; T-072 verifica continuidad | Verificado con observación. Los ejemplos de C5 de §5.2 todavía usan IDs `OP-...` frente al UUID de §5.0. |
 | R-14 | Plan R01, registro expreso de acciones y reporte imprimible. | R-14-CA01 a R-14-CA11 | §§3.2 (`plan_sugerido` y `accion_historial`), 5.3, 6.1, 8.6–8.7 | T-027, T-050, T-052, T-060, T-061, T-062, T-063, T-064 | Verificado con observación. R-14-CA01, CA04 y CA06 mantienen las precisiones de C6 y estados de acción. |
-| R-15 | Respaldo Groq por agotamiento confirmado, con presupuesto y contrato comunes. | R-15-CA01 a R-15-CA10 | §§6.2.4, 7.1–7.3 (clasificación, intentos y contexto) | T-004, T-008, T-047, T-052, T-053; T-009 para habilitar apoyo real de C5 | Verificado con observación. R-15-CA08 hereda las precisiones de C6. La calificación real sigue pendiente. |
+| R-15 | Respaldo Gemini por agotamiento confirmado o HTTP 503 de Groq, con presupuesto y contrato comunes. | R-15-CA01 a R-15-CA10 | §§6.2.4, 7.1–7.3 (clasificación, intentos y contexto) | T-004, T-008, T-047, T-052, T-053; T-009 para habilitar apoyo real de C5 | Verificado con observación. R-15-CA08 hereda las precisiones de C6. La calificación real sigue pendiente. |
 
 ## B. Trazabilidad de invariantes
 
@@ -162,9 +162,9 @@ Esta actualización conserva K-01 a K-05, correspondientes a requisitos, y agreg
 >
 > - Incluye esquemas JSON validables de entrada y salida: campos obligatorios, tipos, enumeraciones, nulabilidad, límites y política de campos adicionales. Distingue validaciones estructurales de las comprobaciones semánticas realizadas por PHP.
 > - Añade ejemplos completos y coherentes de entrada, salida y error. C5 debe incluir las nueve celdas M1–M9. En C6, toda referencia devuelta debe existir en el contexto autorizado de entrada. Unifica los identificadores de operación, expediente y entorno.
-> - Define cómo n8n obtiene autorización de PHP para cada envío físico, incluido Groq, y cómo comunica agotamiento confirmado, resultados y fallos. Especifica autenticación, mensajes y estados del intercambio.
+> - Define cómo n8n obtiene autorización de PHP para cada envío físico, incluido Groq, y cómo comunica agotamiento confirmado, HTTP 503, resultados y fallos. Especifica autenticación, mensajes y estados del intercambio.
 > - Separa reserva y consumo del presupuesto. Define qué sucede si falla MCP antes del envío, si una reserva queda abandonada o si no puede confirmarse si el proveedor recibió la solicitud. Evita liberar cupos o reenviar de manera que se supere el límite de 20 intentos.
-> - Completa idempotencia, concurrencia, respuestas tardías y persistencia única. Mantén Gemini principal y máximo un intento Groq por operación lógica, exclusivamente según tech.md.
+> - Completa idempotencia, concurrencia, respuestas tardías y persistencia única. Mantén Groq principal y máximo un intento Gemini de respaldo por operación lógica, exclusivamente según tech.md.
 > - Concreta cómo n8n se conecta al transporte MCP elegido. Si su compatibilidad no está verificada, declárala pendiente sin afirmar que funciona.
 >
 > Conserva el límite de 8 000 caracteres y la validación y escritura exclusivas de PHP. Modifica solo design.md; no generes código de implementación, workflows importables ni tasks.md. Resume los cambios y detente para revisión.
@@ -261,7 +261,7 @@ Se agregan KT-01 a KT-03, conservando K-01 a K-05 y KD-01 a KD-03. Fuente de los
 > - Completa el cierre de BLQ-03: registrar una alternativa de transporte pendiente no desbloquea la integración. Incluye decisión y comprobación verificable del transporte antes de declarar resuelto el bloqueo.
 > - Precisa T-053: una reserva solo puede liberarse si se confirma que no comenzó ningún envío. Define una transición atómica que evite carreras entre expiración y autorización. Los intentos en vuelo o con recepción incierta conservan su consumo y no se reenvían con el mismo identificador.
 >
-> Mantén Gemini principal, Groq únicamente según tech.md, máximo 20 intentos físicos combinados y contexto máximo de 8 000 caracteres. Actualiza las dependencias, bloqueos, grafo y oleadas afectados.
+> Mantén Groq principal, Gemini únicamente según tech.md, máximo 20 intentos físicos combinados y contexto máximo de 8 000 caracteres. Actualiza las dependencias, bloqueos, grafo y oleadas afectados.
 >
 > Modifica únicamente tasks.md. Conserva todas las casillas sin marcar; no instales, pruebes el producto, llames proveedores ni generes implementación. Resume los cambios y contradicciones pendientes y detente para revisión.
 
@@ -347,6 +347,8 @@ tech.md. No inventes versiones ni fuentes. Informa contradicciones
 antes de cambiar decisiones. Detente para revisión, sin generar diseño,
 tareas ni código todavía.
 ```
+
+> Nota de evolución (7 de diciembre de 2026): la instrucción histórica «Gemini es principal» fue sustituida por la decisión posterior de usar Groq como principal y Gemini como respaldo, conforme a `.kiro/steering/tech.md`.
 
 ## Comprobación de cierre del Día 2
 

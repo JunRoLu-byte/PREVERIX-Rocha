@@ -28,7 +28,7 @@ graph TD
   T014["T-014 Esquema grupo 2: cargo, persona, vinculo, equivalencia_bilingue"]
   T015["T-015 Esquema grupo 3: afirmaciones, versiones, respaldos, revisiones y evaluaciones"]
   T016["T-016 Esquema grupo 4: celda_matriz, afirmacion_celda, busqueda_manual, autoridad_compra"]
-  T017["T-017 Esquema grupo 5: propuesta, operacion_ia, intento_ia, presupuesto_ia"]
+  T017["T-017 Esquema grupo 5: ingesta, propuesta, descarte, identidad e IA"]
   T018["T-018 Esquema grupo 6: accion, accion_respaldo, accion_historial, plan_sugerido, reporte"]
   T019["T-019 Cierre de FKs diferidas, integridad y permisos por tabla"]
   T020["T-020 C1 Expediente — CRUD de ficha y corrección atómica (ADR-002 §2.2)"]
@@ -46,14 +46,14 @@ graph TD
   T033["T-033 C3 Directorio y mapa"]
   T034["T-034 Autoridad de compra y equivalencia bilingüe"]
   T035["T-035 Aislamiento y minimización compartidos en PHP"]
-  T040["T-040 Adaptador PHP para envío directo a Gemini"]
+  T040["T-040 Adaptador PHP para envío directo a Groq"]
   T041["T-041 Contrato C4 local con rechazo íntegro de la salida"]
   T042["T-042 Propuestas pre-aprobación (§3.2)"]
   T043["T-043 Aprobación atómica propuesta → afirmación"]
   T044["T-044 Revisión humana de propuestas (pantalla §8.4)"]
   T045["T-045 Contrato C5 determinista sin IA"]
   T046["T-046 Apoyo IA opcional de C5 y validación local"]
-  T047["T-047 Política y conexión de respaldo Groq"]
+  T047["T-047 Política y conexión de respaldo Gemini"]
   T048["T-048 Recorrido directo C4"]
   T050["T-050 Servidor MCP Python — 5 herramientas de solo lectura"]
   T051["T-051 Coordinación n8n C6 — autorización por envío físico"]
@@ -345,13 +345,13 @@ El inventario y la configuración se pueden preparar por separado. Las oleadas s
 **Entregable:** Evidencia DEMO de compatibilidad por proveedor y modo de salida para el contrato C4.
 
 - [ ] Calificar con solicitudes DEMO a los modelos candidatos de T-007 usando el contrato local de T-041 y el transporte directo de T-040. Registrar modelo exacto, modo de salida, método y resultado en `tech.md`, sin claves ni cargas del expediente.
-- [ ] Confirmar que el modelo y modo elegidos para Groq aceptan JSON Schema estructurado conforme al contrato. Con ambos proveedores, pasar la respuesta por el mismo validador PHP estructural y semántico de C4. Calificar la ruta de respaldo con agotamiento confirmado simulado en DEMO, bajo el control de T-053. Distinguir la compatibilidad observada de la causa simulada.
+- [ ] Confirmar que el modelo y modo elegidos para Groq aceptan JSON Schema estructurado conforme al contrato. Con ambos proveedores, pasar la respuesta por el mismo validador PHP estructural y semántico de C4. Calificar la ruta de respaldo con agotamiento confirmado y HTTP 503 simulados en DEMO, bajo el control de T-053. Distinguir la compatibilidad observada de la causa simulada.
 
 **Dependencias:** T-007, T-040, T-041
 
 **Bloqueos:** ninguno
 
-**Ref:** `design.md` §§5.0–5.1, 7.1 y 12. `tech.md` §Política Gemini → Groq del D0. R-15-CA08.
+**Ref:** `design.md` §§5.0–5.1, 7.1 y 12. `tech.md` §Política Groq → Gemini del D0. R-15-CA08.
 
 **Terminado cuando:** Hay evidencia conforme de ambos modelos y su modo de salida para C4. Esto cierra BLQ-04 para C4; la calificación de C6 y el apoyo opcional de C5 tienen sus propias tareas.
 
@@ -414,13 +414,13 @@ El inventario y la configuración se pueden preparar por separado. Las oleadas s
 **Entregable:** Evidencia DEMO de compatibilidad con el esquema C6 por proveedor.
 
 - [ ] Usar un contexto DEMO autorizado y el contrato de T-060 para comprobar la compatibilidad de los modelos candidatos con la API y el modo estructurado que usará C6. Usar datos preparados localmente para aislar la prueba de contrato de la integración MCP/n8n de T-052.
-- [ ] Verificar que Groq admite el JSON Schema elegido y pasar las dos respuestas por el mismo validador PHP, incluidas referencias de versión y evaluación. Registrar en `tech.md` resultado, modelo, modo y método por proveedor; la compatibilidad del nodo y el flujo se comprueba en T-052. Para la ruta de respaldo, usar agotamiento confirmado simulado en DEMO y el control de T-053, sin agotar la cuota real.
+- [ ] Verificar que Groq admite el JSON Schema elegido y pasar las dos respuestas por el mismo validador PHP, incluidas referencias de versión y evaluación. Registrar en `tech.md` resultado, modelo, modo y método por proveedor; la compatibilidad del nodo y el flujo se comprueba en T-052. Para la ruta de respaldo, usar agotamiento confirmado y HTTP 503 simulados en DEMO y el control de T-053, sin agotar la cuota real.
 
 **Dependencias:** T-007, T-053, T-060
 
 **Bloqueos:** ninguno
 
-**Ref:** `design.md` §§5.0, 5.3, 6.2.3, 7.1 y 12. `tech.md` §Política Gemini → Groq del D0. R-15-CA08.
+**Ref:** `design.md` §§5.0, 5.3, 6.2.3, 7.1 y 12. `tech.md` §Política Groq → Gemini del D0. R-15-CA08.
 
 **Terminado cuando:** Ambos modelos tienen evidencia conforme para C6 con el mismo contrato PHP. Esto cierra BLQ-04 para C6, sin afirmar que el flujo integrado ya fue comprobado.
 
@@ -511,7 +511,7 @@ T-013 a T-018 crean las tablas en las dos bases. Cada tabla persistente, incluid
 
 - [ ] Crear `expediente` con `id` PK, `entorno` (`demo`/`real`), `cliente` y `version_activa_id` nullable. T-019 cierra la FK del puntero.
 - [ ] Crear `expediente_version` con PK `id`, FK `expediente_id`, `numero_version` con `UNIQUE(expediente_id, numero_version)`, `cliente`, `oferta`, `ruta`, `objetivo`, `idiomas` con español por defecto, `decision_1_profundidad`, `decision_2_desde_cero`, `decision_3_reporte_html` obligatorias, `autor`, `fecha_creacion`, `motivo` y FK nullable `version_anterior_id`.
-- [ ] Crear `fuente` con PK `id`, FK obligatoria `expediente_id`, `tipo` (`oficial_cliente`, `externa`, `testimonio`, `prueba_demo`), `url_o_documento` y `fecha_consulta` obligatorios, `autor`, `seccion`, `fecha_dato` y `fecha_tipo` (`publicacion`/`actualizacion`) nullable, y `es_demo` obligatorio.
+- [ ] Crear `fuente` con PK `id`, FK obligatoria `expediente_id`, `tipo` (`oficial_cliente`, `externa`, `testimonio`, `prueba_demo`), `clase_evidencia` nullable e independiente (`oficial_cliente`, `declaracion_profesional`, `tercero`, `testimonio`, `insuficiente`), `url_o_documento` y `fecha_consulta` obligatorios, `autor`, `seccion`, `fecha_dato` y `fecha_tipo` (`publicacion`/`actualizacion`) nullable, y `es_demo` obligatorio. Las fuentes históricas no se clasifican por inferencia ni se reevaluan.
 - [ ] Crear `organizacion` con PK `id`, FK obligatoria `expediente_id`, `razon_social`, `nombre_comercial` y `dominio_oficial` obligatorios, `alias_es` y `alias_en` nullable, `es_matriz` obligatorio con valor inicial falso y FK autorreferente nullable `organizacion_matriz_id`. PHP comprueba respaldo oficial de la identidad real y de la relación con la matriz; la matriz se registra como vinculada.
 - [ ] Crear `sede` con PK `id`, FK obligatorias a organización y fuente, `nombre` y `tipo` (`operativa`, `corporativa`, `otro`) obligatorios, `pais` y `region` nullable; PHP comprueba el respaldo oficial.
 - [ ] Crear `canal` con PK `id`, FK obligatorias a organización y fuente, `tipo` (`portal`, `formulario`, `url_canal_generico`) y `url`. Excluir columnas de contacto y exigir fuente oficial en PHP.
@@ -531,9 +531,10 @@ T-013 a T-018 crean las tablas en las dos bases. Cada tabla persistente, incluid
 
 **Entregable:** Esquema de cargo, persona, vínculo y equivalencia bilingüe.
 
-- [ ] Crear `cargo` con PK `id`, FK obligatoria `expediente_id`, `titulo_original`, `idioma`, `familia` (`compras_bienes`, `materiales_almacenes`, `usuario_tecnico`), `nivel` (`gerencia`, `jefatura`, `profesional`) y `es_demo` obligatorios, y `traduccion` nullable.
+- [ ] Crear `cargo` con PK `id`, FK obligatoria `expediente_id`, `titulo_original`, `idioma`, familia nullable (`compras_bienes`, `materiales_almacenes`, `usuario_tecnico`, `contratos`), nivel nullable (`gerencia`, `jefatura`, `profesional`) y `es_demo` obligatorios, y `traduccion` nullable.
 - [ ] Crear `persona` con PK `id`, FK obligatoria `expediente_id`, `identificador`, `nombre`, `es_demo` y `tipo_publicacion` (`publicada_por_organizacion`, `no_publicada_demo`) obligatorios. Excluir cargo textual y columnas de contacto.
-- [ ] Crear `vinculo` con PK `id`, FKs obligatorias a persona y organización, FK nullable a cargo, fechas de inicio y fin nullable y `es_demo` obligatorio.
+- [ ] Crear `unidad_organizativa` con PK `id`, FKs obligatorias a expediente, organización y fuente, nombre literal y código DEMO.
+- [ ] Crear `vinculo` con PK `id`, FKs obligatorias a persona y organización, FKs nullable a cargo y unidad organizativa, fechas de inicio y fin nullable y `es_demo` obligatorio.
 - [ ] Crear `equivalencia_bilingue` con FKs a ambos cargos, `estado` (`propuesta`, `confirmada`) y operador/fecha de revisión.
 - [ ] Verificar ausencia total de columnas de contacto en `persona` mediante inspección de esquema
 
@@ -551,11 +552,11 @@ T-013 a T-018 crean las tablas en las dos bases. Cada tabla persistente, incluid
 
 **Entregable:** Cinco tablas de evidencia con garantías locales y columnas preparadas para las FKs diferidas.
 
-- [ ] Crear `afirmacion` con PK `id`, FK obligatoria a expediente, las seis FKs de sujeto nullable (`organizacion_id`, `sede_id`, `canal_id`, `cargo_id`, `persona_id`, `vinculo_id`), `atributo` y `naturaleza` (`afirmacion`, `hipotesis`, `recomendacion`) obligatorios y `version_activa_id` nullable, cuya FK añade T-019.
-- [ ] Crear `afirmacion_version` con PK `id`, FK obligatoria `afirmacion_id`, `numero_version` obligatorio y único por identidad, `valor` (`TEXT NOT NULL`), `fuente_principal_id` (`NOT NULL`, FK), `fragmento`, `autor`, `fecha_creacion` y `motivo` obligatorios. `fecha_efectiva_atributo`, `fecha_fin_atributo`, FK autorreferente `version_anterior_id` y `propuesta_origen_id` son nullable. T-019 agrega la FK de procedencia.
+- [ ] Crear `afirmacion` con PK `id`, FK obligatoria a expediente, las siete FKs de sujeto nullable (`organizacion_id`, `unidad_organizativa_id`, `sede_id`, `canal_id`, `cargo_id`, `persona_id`, `vinculo_id`), `atributo` y `naturaleza` (`afirmacion`, `hipotesis`, `recomendacion`) obligatorios y `version_activa_id` nullable, cuya FK añade T-019.
+- [ ] Crear `afirmacion_version` con PK `id`, FK obligatoria `afirmacion_id`, `numero_version` obligatorio y único por identidad, `valor` (`TEXT NOT NULL`), `fuente_principal_id` (`NOT NULL`, FK), `fragmento`, `autor`, `fecha_creacion` y `motivo` obligatorios; idioma y `traduccion_es` nullable para títulos de persona. `fecha_efectiva_atributo`, `fecha_fin_atributo`, FK autorreferente `version_anterior_id` y `propuesta_origen_id` son nullable. T-019 agrega la FK de procedencia.
 - [ ] Crear `afirmacion_fuente` con FKs obligatorias a versión y fuente, `rol` (`principal`, `adicional`, `testimonio`), `revisada_independencia` booleana, `autor_revision` y `fecha_revision` opcionales hasta registrar la revisión, y `fecha_registro`. PHP garantiza al menos el respaldo principal coincidente y registra autor y fecha al documentar independencia.
 - [ ] Crear `evaluacion` con PK propia, FK obligatoria a versión, `fecha_evaluacion`, `estado_e` (E1–E7), `vigencia_v` (V1–V3), `causa` y `evaluacion_tipo` (`inicial`, `reevaluacion_temporal`) obligatorios, y `conflictos` nullable. PHP rechaza evaluación posterior a hoy.
-- [ ] Crear `revision` con PK `id`, `propuesta_id` nullable (FK en T-019), FK nullable `afirmacion_version_id`, `decision` (`propuesto`, `aprobado`, `rechazado`), operador, fecha y motivo obligatorios. T-019 incorpora el respaldo de base a la regla de exactamente una referencia.
+- [ ] Crear `revision` con PK `id`, `propuesta_id` nullable (FK en T-019), FK nullable `afirmacion_version_id`, `decision` (`propuesto`, `aprobado`, `rechazado`), operador, fecha y motivo obligatorios. T-019 incorpora el respaldo de base a la regla de exactamente una referencia; las decisiones son append-only.
 
 **Dependencias:** T-014
 
@@ -563,7 +564,7 @@ T-013 a T-018 crean las tablas en las dos bases. Cada tabla persistente, incluid
 
 **Ref:** `design.md` §§3.2, 3.3.1–3.3.6. R-01-CA04, R-06-CA07, INV-1, INV-4–INV-6, ADR-001 y ADR-002.
 
-**Terminado cuando:** En ambas bases se rechaza una versión sin fuente principal o con versión duplicada. `valor` es obligatorio, las fechas del atributo son independientes y cada evaluación tiene E y V dentro de sus dominios. T-019 verifica las FKs diferidas.
+**Terminado cuando:** En ambas bases se rechaza una versión sin fuente principal o con versión duplicada. `valor` es obligatorio, las fechas del atributo son independientes, cada evaluación tiene E y V dentro de sus dominios, y exactamente un sujeto puede incluir unidad organizativa. T-019 verifica las FKs diferidas.
 
 ---
 
@@ -588,14 +589,19 @@ T-013 a T-018 crean las tablas en las dos bases. Cada tabla persistente, incluid
 
 ---
 
-### T-017: Esquema grupo 5: `propuesta`, `operacion_ia`, `intento_ia`, `presupuesto_ia`
+### T-017: Esquema grupo 5: ingesta, propuesta, descarte, identidad e IA
 
 **Entregable:** Persistencia de propuestas e intentos con unicidad por identidad y operación.
 
+- [ ] Crear `ingesta` con FKs a expediente, fuente, operación e intento; hash SHA-256 del texto, versión/hash del prompt, proveedor/modelo, fecha, resultado y contadores. Conservar referencia inmutable al texto, no su copia en logs.
+- [ ] Crear `descarte` con ingesta/fuente, regla, motivo, payload enmascarado y `codigo_demo`; admitir un registro de salida completa rechazada por VR-1 sin crear propuestas.
+- [ ] Crear `extraccion_identidad` con UNIQUE por fuente y huella SHA-256 determinista de tipo/sujeto/atributo/valor literales; no eliminar acentos ni fusionar entidades por similitud.
 - [ ] Crear `presupuesto_ia` con `expediente_id` PK y FK, `intentos_consumidos` e `intentos_reservados` inicializados en cero, con valores 0–20 y tope conjunto 20. T-053 aplica y verifica el límite en transacciones.
 - [ ] Crear `operacion_ia` con PK UUID, FK `expediente_id`, `componente` C4/C5/C6, `estado` (`iniciada`, `completada`, `fallada`, `descartada`) y `resultado_json` para un único resultado aceptado por `operacion_id`. La unicidad corresponde a la operación; dos operaciones pueden producir el mismo JSON.
 - [ ] Crear `intento_ia` con PK, FK obligatoria `operacion_id`, `numero_intento` obligatorio, `proveedor` (`gemini`, `groq`), `modelo`, `estado` (`reservado`, `autorizado`, `en_vuelo`, `enviado_confirmado`, `fallado`, `sin_confirmacion`, `descartado`, `anulado`), `autorizacion_envio` como hash, `motivo`, `fecha` y `consumo`. Aplicar `UNIQUE(operacion_id, numero_intento)`; PHP serializa el máximo de un intento Groq por operación.
-- [ ] Crear `propuesta` con PK, FKs obligatorias a expediente y fuente, `fragmento`, `sujeto_propuesto`, `atributo`, `valor`, `estado_sugerido` (E1–E7), `motivo_sugerido`, `estado_revision` (`propuesto`, `aprobado`, `rechazado`, inicialmente `propuesto`), `fecha_llegada` y `texto_permitido_hash` obligatorios. FKs nullable `operacion_id` e `intento_id`; PHP exige ambas y su correspondencia para origen IA. FK nullable y única `afirmacion_version_id`, poblada al aprobar.
+- [ ] Crear `propuesta` con los nueve campos exactos de C4 y el JSON recibido, FKs obligatorias a ingesta/fuente/expediente, hash de identidad y `codigo_demo`; no guardar E/V ni estado IA. Su revisión inicial `propuesto` y transiciones posteriores son filas append-only en `revision`; no crear afirmación hasta aprobación humana.
+- [ ] Crear `afirmacion_version.propuesta_origen_id` y `propuesta.afirmacion_version_id` con FKs únicas de ida y vuelta; permitir ambas nulas antes de aprobar y cerrarlas dentro de la transacción humana.
+- [ ] Toda tabla nueva conserva integridad de expediente y naturaleza: `codigo_demo` obligatorio con `DEMO-` en DEMO y NULL en real; el usuario web no recibe DDL, DELETE ni UPDATE sobre historial.
 
 **Dependencias:** T-015
 
@@ -603,7 +609,7 @@ T-013 a T-018 crean las tablas en las dos bases. Cada tabla persistente, incluid
 
 **Ref:** `design.md` §§3.2, 3.3.2, 7.2. R-12-CA01, R-13-CA03, R-15-CA01, R-15-CA04, R-15-CA06 y R-15-CA07.
 
-**Terminado cuando:** Ambas bases rechazan un presupuesto duplicado, un intento físico duplicado y una propuesta sin fuente. Las FKs de vuelta desde T-015 se cierran en T-019.
+**Terminado cuando:** Ambas bases rechazan presupuesto, intento e identidad duplicados y propuesta sin fuente; salida aceptada no crea afirmaciones/E/V y las decisiones humanas cierran la procedencia dentro de una transacción. La instalación limpia aplica D3 y luego la misma migración D4.
 
 ---
 
@@ -727,8 +733,11 @@ El registro y las correcciones consumen el evaluador DEMO de T-030. El modo manu
 **Entregable:** Formularios y servicios separados para cargo, persona y vínculo.
 
 - [ ] Implementar registro de cargo: titulo_original obligatorio (rechazo «título original obligatorio» si falta, R-02-CA05); idioma y traduccion en campos independientes (traducir no modifica titulo_original, R-02-CA03); sin titular obligatorio; mostrar «titular no registrado» cuando sin vínculo a persona (R-02-CA01)
+- [ ] Incluir familia `contratos`; permitir familia/nivel NULL y mostrar «No determinado». No inferir ni persistir familia/nivel por texto; cualquier sugerencia E5 queda separada de cargo y autoridad.
 - [ ] Implementar registro de persona: sin campo textual «cargo» (R-02-CA02); sin campos de correo/teléfono/contacto (INV-8, R-07-CA02); persona simulada requiere `codigo_demo` con prefijo `DEMO-` y nombre evidentemente ficticio (R-07-CA01); `es_demo` sin código → rechazo con causa
 - [ ] Implementar registro de vínculo: cargo_id opcional (INV-3); fechas inicio/fin opcionales (R-02-CA04); ausencia de fecha_fin no implica continuidad (no mostrar como vigente automáticamente)
+- [ ] Implementar `unidad_organizativa` ligada a organización y fuente, con código DEMO obligatorio; permitir vínculo persona–unidad con `cargo_id=NULL`. Mantener «Almacenes e Inventarios» y «Superintendencia de Contratos» literalmente, sin inventar el título «Superintendente de Contratos».
+- [ ] Guardar el título de una persona como afirmación versionada con idioma/traducción en la versión; la traducción ausente queda NULL hasta que el operador la aporte y apruebe.
 - [ ] Verificar que el formulario no ofrece campos de contacto en ninguna entidad
 - [ ] Verificar que persona, organización y vínculo son entidades distintas. Permitir persona sin cargo y vínculo con `cargo_id=NULL`. Aplicar T-035 a referencias y datos; una vacancia documentada se implementa en T-028.
 
@@ -738,7 +747,7 @@ El registro y las correcciones consumen el evaluador DEMO de T-030. El modo manu
 
 **Ref:** `design.md` §§3.2, 8.2 y 9.4. R-02-CA01 a R-02-CA05, R-07-CA01, R-07-CA02; INV-2, INV-3 e INV-8.
 
-**Terminado cuando:** sin titulo_original → rechazo; cargo sin titular → «titular no registrado»; persona simulada sin `codigo_demo` `DEMO-` → rechazo; formulario sin campos de contacto; vínculo sin fecha_fin persiste sin inferir continuidad; traducir no modifica titulo_original
+**Terminado cuando:** sin titulo_original → rechazo; cargo sin titular → «titular no registrado»; familia/nivel desconocidos → NULL y «No determinado»; persona simulada sin `codigo_demo` `DEMO-` → rechazo; unidad y vínculo conservan nombres literales; formulario sin campos de contacto; vínculo sin fecha_fin no implica continuidad; traducir no modifica el original
 
 ---
 
@@ -746,7 +755,7 @@ El registro y las correcciones consumen el evaluador DEMO de T-030. El modo manu
 
 **Entregable:** Registro manual transaccional de afirmaciones.
 
-- [ ] Implementar validación «exactamente un sujeto» en PHP: exactamente una de las seis FK de sujeto NOT NULL; rechazo con causa si se intenta cero o más de una (§3.3.1 y T-019)
+- [ ] Implementar validación «exactamente un sujeto» en PHP: exactamente una de las siete FK de sujeto NOT NULL, incluida unidad organizativa; rechazo con causa si se intenta cero o más de una (§3.3.1 y T-019)
 - [ ] Implementar validación INV-1: sin fuente_id → rechazo «fuente obligatoria», 0 inserciones (R-01-CA01)
 - [ ] Implementar validación de fuente por expediente/entorno: fuente de otro entorno → rechazo CRUCE_ENTORNO (R-01-CA02)
 - [ ] Derivar la recomendación sin respaldo al registro manual expreso de T-027, con limitación y sin crear afirmación ni fuente.
@@ -854,9 +863,9 @@ El registro y las correcciones consumen el evaluador DEMO de T-030. El modo manu
 
 **Bloqueos:** BLQ-01, BLQ-02 (PHP)
 
-**Ref:** `design.md` §§3.2 (cargo), 4.1 y 8.3. R-02-CA01 y R-02-CA06; INV-3.
+**Ref:** `design.md` §§3.2 (cargo), 4.1 y 8.3. R-02-CA01, R-02-CA06, R-02-CA07; INV-3.
 
-**Terminado cuando:** Un cargo sin vínculo muestra «titular no registrado». Solo una versión factual aprobada con fuente oficial pública del cliente y cita expresa de vacancia permite registrar esa condición.
+**Terminado cuando:** Un cargo sin vínculo muestra «titular no registrado». Solo una versión factual aprobada con fuente oficial pública del cliente y cita expresa de vacancia permite mostrarla como confirmada; un reporte de tercero permanece E4 como vacancia reportada.
 
 ---
 
@@ -970,9 +979,9 @@ T-035 entrega las validaciones compartidas de entorno y minimización. T-031 con
 
 ## Grupo 5 — Contratos e IA
 
-T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 requieren evidencia real previa de su contrato. La política común conserva Gemini como principal, Groq conforme a `tech.md`, 20 intentos físicos combinados por expediente y contexto de hasta 8 000 caracteres por solicitud, sin fragmentación.
+T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 requieren evidencia real previa de su contrato. La política común conserva Groq como principal, Gemini conforme a `tech.md`, 20 intentos físicos combinados por expediente y contexto de hasta 8 000 caracteres por solicitud, sin fragmentación.
 
-### T-040: Adaptador PHP para envío directo a Gemini
+### T-040: Adaptador PHP para envío directo a Groq
 
 **Entregable:** Adaptador C4 y apoyo C5 que usa el presupuesto compartido de PHP.
 
@@ -993,7 +1002,7 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 **Entregable:** Validador PHP de lotes C4 y registro consultable de salidas rechazadas.
 
-- [ ] Aplicar dos pasadas a la entrada y a la salida. Comprobar sintaxis, envolvente, campos cerrados, tipos, dominios y límites. Validar después que la fuente existe y pertenece al expediente/entorno, que cada fragmento es literal y localizable y que se respetan las restricciones de datos de T-035.
+- [ ] Validar el cuerpo C4 exacto: raíz con solo `afirmaciones` e `instrucciones_detectadas`; nueve campos por afirmación, tipos estrictos, enums y límites. La respuesta no lleva envolvente, IDs, fuente, estado, E/V ni metadatos de operación; PHP los asocia internamente. Validar que la fuente pertenece al expediente/entorno y cada literal es localizable.
 - [ ] Resolver el resultado para **toda la salida** antes de escribir propuestas. Cualquier incumplimiento, incluso en una sola propuesta de un lote mixto, devuelve error y causa específica al operador, con índice si corresponde. Conservar la salida rechazada para auditoría conforme a R-12-CA06, en el registro restringido de MySQL de §9.4, identificado por el intento guardado en PHP y por el expediente/entorno de la solicitud. Enmascarar secretos, datos prohibidos y cargas completas reflejadas en la respuesta. Los registros operativos conservan solo metadatos. Entregar el lote a T-042 solo después de superar todas las comprobaciones.
 - [ ] Comprobar localmente con datos DEMO un lote válido y variantes con JSON malformado, tipo/campo inválido, fuente inexistente o cruzada y fragmento no localizable. En el caso mixto, colocar primero una propuesta válida y después la inválida. Verificar que quedan cero propuestas nuevas, las existentes permanecen intactas y el operador del expediente y entorno activos puede consultar la causa y la copia de auditoría. Comprobar denegación al consultar desde otro expediente o entorno, enmascaramiento, conservación idempotente y ausencia del cuerpo en los registros operativos. Tratar el contenido externo como datos y advertir sobre instrucciones incrustadas.
 
@@ -1011,7 +1020,8 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 **Entregable:** Persistencia de lotes C4 aptos para revisión.
 
-- [ ] Implementar persistencia de propuesta en tabla `propuesta` con: fuente_id NOT NULL, fragmento literal validado por Pasada 2, sujeto_propuesto, atributo, valor, estado_sugerido (campo visible para comparación), motivo_sugerido, operacion_id, intento_id, estado_revision=propuesto, afirmacion_version_id=NULL, fecha_llegada, texto_permitido_hash
+- [ ] Implementar persistencia de propuesta en tabla `propuesta` con los nueve campos originales, JSON de afirmación, fuente/ingesta/operación/intento internos, fragmento literal validado y hash de identidad; sin estado sugerido E/V ni campo de revisión mutable.
+- [ ] Insertar decisión inicial `propuesto` en `revision`; mostrar la propuesta sin crear afirmación, versión o evaluación.
 - [ ] Verificar que la propuesta persiste SIN crear fila en `afirmacion` ni en `afirmacion_version`
 - [ ] Verificar que `propuesta.afirmacion_version_id` = NULL hasta la aprobación
 - [ ] Consumir solo lotes con validación íntegra exitosa de T-041. Si el validador rechaza la salida, queda fuera de la transacción de propuestas y se conserva únicamente su registro de auditoría. Persistir todas las propuestas y revisiones iniciales en una transacción PHP, con cero registros ante fallo. Una respuesta duplicada devuelve el resultado de la misma operación mediante T-053.
@@ -1030,10 +1040,10 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 **Entregable:** Servicio de aprobación atómica y trazabilidad de procedimientos de revisión.
 
-- [ ] Implementar la transacción de aprobación de 9 pasos (design.md §3.2): (1) validar operador, propuesta en propuesto, motivo, expediente/entorno, fuente; (2) resolver sujeto; (3) crear afirmación o, para corregir la existente, comprobar su versión esperada; (4) insertar afirmacion_version con fuente_principal_id=propuesta.fuente_id, fragmento, propuesta_origen_id; (5) insertar afirmacion_fuente; (6) insertar revision para versión y para propuesta; (7) actualizar version_activa_id; (8) insertar evaluacion con E/V calculados por PHP (nunca copiar estado_sugerido); (9) COMMIT o rollback total
-- [ ] Verificar que el estado_sugerido de la propuesta es visible como campo separado y nunca se copia como evaluacion.estado_e
+- [ ] Implementar la transacción de aprobación de 9 pasos (design.md §3.2): (1) validar operador, propuesta pendiente, motivo, expediente/entorno y fuente; (2) resolver entidad por coincidencia literal; (3) crear identidad o comprobar versión esperada; (4) insertar versión con fuente/fragmento/procedencia e idioma/traducción; (5) insertar respaldo principal; (6) calcular E/V en PHP e insertar evaluación inicial y revisiones append-only; (7) enlazar propuesta↔versión; (8) activar la versión al final; (9) COMMIT o rollback total.
+- [ ] Verificar que no existe estado sugerido del modelo y que E/V solo se muestran tras aprobación humana; inferencia E5, vacancia de tercero E4 y falta de fecha del dato en B V2 se prueban explícitamente.
 - [ ] Implementar rechazo de aprobación sin operador autorizado: impedir la transición y registrar el intento (R-12-CA04)
-- [ ] Guardar `valor`, respaldos, evaluación y ambas revisiones; enlazar ambos sentidos de propuesta↔versión, cambiar `estado_revision` a `aprobado` y asociar celda cuando corresponda, todo en la misma transacción. Para corregir, usar el control de versión esperada de T-024.
+- [ ] Guardar `valor`, respaldos, evaluación y revisiones; enlazar ambos sentidos de propuesta↔versión y asociar celda cuando corresponda, todo en la misma transacción. Para corregir, usar el control de versión esperada de T-024.
 
 **Dependencias:** T-022, T-024, T-026, T-030, T-042
 
@@ -1041,7 +1051,7 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 **Ref:** R-12-CA02/CA05; INV-1; ADR-001; ADR-002; `design.md` §3.2 (Aprobación atómica); R-11-CA03, R-12-CA04 y R-12-CA08.
 
-**Terminado cuando:** transacción completa con los 9 pasos o rollback total; estado_sugerido visible como campo separado, nunca copiado como evaluacion.estado_e; aprobación sin operador autorizado → rechazo y registro del intento
+**Terminado cuando:** transacción completa con los 9 pasos o rollback total; propuesta sin E/V antes de revisión; aprobación humana calcula E/V y enlaza propuesta↔versión; aprobación sin operador autorizado → rechazo y registro del intento
 
 ---
 
@@ -1049,7 +1059,7 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 **Entregable:** Pantalla e historial de revisión humana de propuestas.
 
-- [ ] Implementar lista de propuestas con: fragmento resaltado en el texto de origen, estado_sugerido vs clasificación definitiva PHP (con diferencias explicadas), advertencias de la extracción
+- [ ] Implementar lista de propuestas con los nueve campos de salida, fragmento resaltado, fuente/clase e instrucciones detectadas; no presentar E/V antes de revisión humana.
 - [ ] Implementar aprobación con motivo no vacío (no solo espacios): si motivo vacío → rechazo del intento con mensaje (R-12-CA08)
 - [ ] Implementar rechazo con motivo no vacío: propuesta rechazada conservada íntegra en historial de revision (R-12-CA03)
 - [ ] Implementar que solo existen las transiciones propuesto→aprobado y propuesto→rechazado (R-12-CA07)
@@ -1063,7 +1073,7 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 **Ref:** R-12-CA03/CA07/CA08; R-08-CA01; `design.md` §8.4
 
-**Terminado cuando:** lista con fragmento resaltado y estado sugerido vs definitivo; motivo vacío → rechazo del intento; propuesta rechazada íntegra en historial; aviso visible ante instrucciones incrustadas; solo dos transiciones permitidas
+**Terminado cuando:** lista con fragmento literal e instrucciones detectadas; E/V se calculan y muestran solo al aprobar; motivo vacío → rechazo; propuesta rechazada íntegra en historial; solo dos transiciones permitidas
 
 ---
 
@@ -1105,13 +1115,13 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 ---
 
-### T-047: Política y conexión de respaldo Groq
+### T-047: Política y conexión de respaldo Gemini
 
 **Entregable:** Decisión de respaldo centralizada en PHP y reutilizable por C4, C5 opcional y C6.
 
-- [ ] Usar Gemini como principal según `tech.md`. Distinguir confirmación explícita de cuota/tokens de 429 aislado, JSON truncado, límite de contexto u otras causas. No respaldar por credenciales, validación, seguridad, falta de Internet o caída de núcleo/MCP/n8n.
-- [ ] Si el agotamiento está confirmado, la configuración Groq es válida y hay cupo, usar la reserva compartida de T-053 y el mismo contexto mínimo (≤8 000 caracteres), esquema y validador PHP del componente. Permitir un único intento Groq por operación con identificador físico propio, sin ciclos ni reenvíos automáticos, y encaminamiento directo para una operación nueva si el agotamiento confirmado sigue vigente, con decisión y fundamento registrados. Volver a Gemini al finalizar la ventana de agotamiento registrada. El cambio de proveedor conserva el presupuesto acumulado.
-- [ ] Registrar operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo, excluyendo claves y cargas completas. Mostrar «Gemini sin cuota disponible; se utilizó Groq de respaldo» al ejecutar el respaldo. Con Groq fallido, sin configuración o sin cuota, devolver causa y estado parcial a T-048, T-052 y al apoyo de C5 si se habilita para presentar el modo manual de T-055.
+- [ ] Usar Groq como principal según `tech.md`. Distinguir confirmación explícita de cuota/tokens de 429 aislado, JSON truncado, límite de contexto u otras causas; un HTTP 503 de Groq también habilita respaldo. No respaldar por credenciales, validación, seguridad, falta de Internet o caída de núcleo/MCP/n8n.
+- [ ] Si el agotamiento está confirmado o Groq responde HTTP 503 en el primer intento, y Gemini está configurado, hay cupo y espacio bajo el máximo de envíos por operación, usar la reserva compartida de T-053 y el mismo contexto mínimo (≤8 000 caracteres), esquema y validador PHP del componente. Permitir un único intento Gemini por operación con identificador físico propio, sin ciclos ni reenvíos automáticos. Si Groq no está configurado, usar Gemini directamente y registrar el proveedor seleccionado. El cambio de proveedor conserva el presupuesto acumulado.
+- [ ] Registrar operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo, excluyendo claves y cargas completas. Mostrar «Groq no disponible; se utilizó Gemini de respaldo» al ejecutar el respaldo. Si Gemini falla, no está configurado o se agota el presupuesto, devolver causa y estado parcial a T-048, T-052 y al apoyo de C5 si se habilita para presentar el modo manual de T-055.
 
 **Dependencias:** T-040, T-041, T-053, T-060
 
@@ -1119,7 +1129,7 @@ T-041, T-046 y T-060 comprueban contratos con datos DEMO locales. T-048 y T-052 
 
 **Ref:** `design.md` §§6.2.4, 7.1, 7.2.2 y 7.2.3. R-15-CA01 a R-15-CA10.
 
-**Terminado cuando:** Con respuestas DEMO controladas, un agotamiento confirmado y cupo habilitan un único intento Groq; un 429 aislado, contexto y demás causas excluidas conservan el manejo normal. El resultado tardío no duplica persistencia o consumo. T-048 y T-052 verifican las rutas reales de C4 y C6. T-009 comprueba el apoyo real de C5 cuando se habilite.
+**Terminado cuando:** Con respuestas DEMO controladas, un agotamiento confirmado o HTTP 503 de Groq habilitan un único intento Gemini; un 429 aislado, contexto y demás causas excluidas conservan el manejo normal. El uso directo de Gemini si Groq no está configurado se registra. El resultado tardío no duplica persistencia o consumo. T-048 y T-052 verifican las rutas reales de C4 y C6. T-009 comprueba el apoyo real de C5 cuando se habilite.
 
 ---
 
@@ -1194,16 +1204,16 @@ T-050 comprueba las herramientas de lectura localmente. T-051 conecta n8n al ser
 - [ ] Serializar la reserva por expediente. Admitir un nuevo intento solo si `intentos_consumidos + intentos_reservados + 1 ≤ 20` para Gemini y Groq combinados. Vincular la autorización al intento, operación, proveedor y contexto, con TTL de 120 s y solo el hash persistido.
 - [ ] Antes de enviar, PHP adquiere el derecho de envío en una transacción que valida la autorización vigente y de un solo uso. En esa misma transición `autorizado → en_vuelo`, invalida la autorización usada, decrementa reservas e incrementa consumidos. PHP directo y n8n pueden iniciar el envío únicamente al recibir la confirmación de esa transición por primera vez. Repetir la solicitud de autorización devuelve el estado previo sin conceder otro derecho de envío.
 - [ ] Tratar el vencimiento o un fallo previo como disparadores para revisar la reserva. Con los mismos bloqueos sobre intento y contador que usa el inicio, comprobar que el intento sigue `reservado` o `autorizado` y que nunca se concedió el inicio. Solo en esa transacción se puede invalidar la autorización, pasar a `anulado`, decrementar reservas una vez y registrar la causa. Si gana la anulación, la autorización ya no permite ningún envío.
-- [ ] Si gana el inicio o no se puede confirmar la recepción, conservar el consumo, incluso ante pérdida de confirmación, caída del emisor o callback tardío. Impedir el reenvío con el mismo `intento_id`. T-047 puede reservar un único intento Groq con un nuevo `intento_id` en la misma operación únicamente si hay agotamiento confirmado de Gemini, configuración válida y presupuesto. Reprocesar la operación con el mismo `operacion_id` no abre nuevos intentos; una nueva solicitud expresa obtiene otro identificador de operación.
+- [ ] Si gana el inicio o no se puede confirmar la recepción, conservar el consumo, incluso ante pérdida de confirmación, caída del emisor o callback tardío. Impedir el reenvío con el mismo `intento_id`. T-047 puede reservar un único intento Gemini con un nuevo `intento_id` en la misma operación únicamente si hay agotamiento confirmado o HTTP 503 de Groq, configuración válida, presupuesto y espacio bajo el máximo de envíos por operación. Reprocesar la operación con el mismo `operacion_id` no abre nuevos intentos; una nueva solicitud expresa obtiene otro identificador de operación.
 - [ ] Comprobar localmente ambos órdenes de la carrera entre inicio y anulación, vencimiento previo, consumo preservado tras inicio o timeout, duplicados y reenvío con el mismo identificador. Mantener un resultado aceptado por operación y descartar el tardío sin duplicar resultado, reserva ni consumo.
 
 **Dependencias:** T-017, T-019, T-035
 
 **Bloqueos:** BLQ-01, BLQ-02 (PHP)
 
-**Ref:** `design.md` §§6.2.1–6.2.4 y 7.2.1–7.2.4. `tech.md` §§Operación, presupuesto y fallos, Política Gemini → Groq del D0. R-13-CA03, R-15-CA01/CA04/CA06/CA07 y ADR-002 §2.5.
+**Ref:** `design.md` §§6.2.1–6.2.4 y 7.2.1–7.2.4. `tech.md` §§Operación, presupuesto y fallos, Política Groq → Gemini del D0. R-13-CA03, R-15-CA01/CA04/CA06/CA07 y ADR-002 §2.5.
 
-**Terminado cuando:** Si gana la anulación se libera una reserva y el contador de consumidos queda igual; si gana el inicio se consume un cupo y la anulación queda bloqueada. En ambos casos se modifica el contador una sola vez. Un intento en vuelo o de recepción incierta conserva el consumo y nunca se reenvía con el mismo ID. Con 19 consumidos y el intento 20 ya en vuelo no cabe Groq. Una respuesta tardía no cambia el resultado aceptado ni el consumo.
+**Terminado cuando:** Si gana la anulación se libera una reserva y el contador de consumidos queda igual; si gana el inicio se consume un cupo y la anulación queda bloqueada. En ambos casos se modifica el contador una sola vez. Un intento en vuelo o de recepción incierta conserva el consumo y nunca se reenvía con el mismo ID. Con 19 consumidos y el intento 20 ya en vuelo no cabe Gemini. Una respuesta tardía no cambia el resultado aceptado ni el consumo.
 
 ---
 
@@ -1363,9 +1373,9 @@ T-071 puede cotejar invariantes localmente con datos DEMO preparados. T-072 comp
 - [ ] Ejecutar y documentar **[Comprobación 5]** R-03-CA01/CA04: precedencia conflicto en celda; E6 insuficiencia sin conflicto
 - [ ] Ejecutar y documentar **[Comprobación 6]** R-06-CA03: límites 12/24 meses exactos; 9 casos C1–C9
 - [ ] Ejecutar y documentar **[Comprobación 7]** R-08-CA01 INV-7: instrucciones como datos; sin obediencia; advertencia reportada
-- [ ] Ejecutar y documentar **[Comprobación 8]** R-15-CA01/CA04/CA05: agotamiento Gemini + único Groq + aviso
-- [ ] Ejecutar y documentar **[Comprobación 9]** R-15-CA02: 429 aislado → Groq NO activado; CAUSA_INDETERMINADA
-- [ ] Ejecutar y documentar **[Comprobación 10]** R-15-CA06: 19+1 → sin Groq; tope consumidos + reservados ≤ 20
+- [ ] Ejecutar y documentar **[Comprobación 8]** R-15-CA01/CA04/CA05: agotamiento o HTTP 503 de Groq + único Gemini + aviso
+- [ ] Ejecutar y documentar **[Comprobación 9]** R-15-CA02: 429 aislado → Gemini NO activado; CAUSA_INDETERMINADA
+- [ ] Ejecutar y documentar **[Comprobación 10]** R-15-CA06: 19+1 → sin Gemini; tope consumidos + reservados ≤ 20
 - [ ] Ejecutar y documentar **[Comprobación 11]** R-15-CA07: sin duplicados ante respuesta tardía
 - [ ] Reutilizar la evidencia de T-072 para la Comprobación 12 (R-13-CA01 y R-14-CA07).
 - [ ] Completar cada fila de la matriz con evidencia de todos los resultados observables. Reutilizar las comprobaciones numeradas, los cierres locales y T-072 solo cuando cubran la misma condición; ejecutar los casos complementarios de la fila. La comprobación local de T-046 para el apoyo de C5 es obligatoria. La habilitación real de ese apoyo exige evidencia de T-009. Registrar por ID todo caso pendiente de definición o evidencia, sin darlo por aceptado.
@@ -1407,7 +1417,7 @@ T-071 puede cotejar invariantes localmente con datos DEMO preparados. T-072 comp
 
 **Entregable:** Evidencia de continuidad en los recorridos integrados mediante respuestas y fallos controlados. La calificación real se demuestra en las tareas de integración correspondientes.
 
-- [ ] Verificar escenario Gemini agotado confirmado → Groq + aviso visible; alternativa manual si Groq también falla
+- [ ] Verificar escenario Groq agotado confirmado → Gemini + aviso visible; alternativa manual si Gemini también falla
 - [ ] Verificar escenario red caída → extracción y estratega caídos con causa; registro manual disponible
 - [ ] Verificar escenario MCP caído → flujo C6 fallido con causa; 0 intentos consumidos; registro manual del plan disponible (R-14-CA07)
 - [ ] Verificar escenario n8n caído → flujo C6 fallido con causa; C4/C5 no dependen de n8n (design.md §2.4)
@@ -1448,7 +1458,7 @@ T-071 puede cotejar invariantes localmente con datos DEMO preparados. T-072 comp
 
 ## Cobertura por criterio de aceptación
 
-Cada criterio tiene tareas de implementación, una verificación asignada y un resultado observable. T-070 consolida la evidencia de las 107 filas. Las comprobaciones numeradas 1–12 de T-070 se reutilizan solo para los casos que demuestran. Cuando una fila añade un caso complementario, ese caso también es obligatorio. T-072 ejecuta los casos integrados de continuidad identificados en la matriz. La tabla final distingue casos previstos de casos cuyo cierre depende de una precisión externa.
+Cada criterio tiene tareas de implementación, una verificación asignada y un resultado observable. T-070 consolida la evidencia de las 111 filas. Las comprobaciones numeradas 1–12 de T-070 se reutilizan solo para los casos que demuestran. Cuando una fila añade un caso complementario, ese caso también es obligatorio. T-072 ejecuta los casos integrados de continuidad identificados en la matriz. La tabla final distingue casos previstos de casos cuyo cierre depende de una precisión externa.
 
 | Criterio | Implementación | Tarea o comprobación de verificación | Resultado observable previsto |
 | --- | --- | --- | --- |
@@ -1462,6 +1472,8 @@ Cada criterio tiene tareas de implementación, una verificación asignada y un r
 | R-02-CA04 | T-022, T-030 | T-070 · caso de esta fila | Guardar vínculo con fechas opcionales; sin fin no se infiere continuidad ni se rotula como vigente por tal ausencia. |
 | R-02-CA05 | T-022, T-023, T-043 | T-070 · caso de esta fila | Intentar registrar un cargo traducido sin título original por entrada manual y por aprobación C4. Ver causa «título original obligatorio» en ambos casos y cero afirmaciones nuevas. |
 | R-02-CA06 | T-028, T-033 | T-070 · caso de esta fila | Intentar declarar vacante con y sin fuente oficial que la documente expresamente; solo el caso E1 respaldado muestra la vacancia. |
+| R-02-CA07 | T-023, T-028, T-030, T-043 | T-070 · caso de esta fila | Registrar «vacante» desde fuente de terceros; conservar E4 y rótulo de vacancia reportada, sin mostrar confirmación E1 ni convertir la falta de titular en vacancia. |
+| R-02-CA08 | T-015, T-022, T-023, T-043 | T-070 · caso de esta fila | Guardar el título de Carla como afirmación de persona con idioma `en`; `traduccion_es` queda NULL sin traducción aportada y aprobada, sin crear un cargo. |
 | R-03-CA01 | T-031, T-045 | T-070 · comprobación 5 y auditoría M1–M9 | Auditar M1–M9; una causa y un estado por celda, y un E6 contradictorio prevalece sobre E1/V1 útil en la misma celda. |
 | R-03-CA02 | T-026, T-031 | T-070 · caso de esta fila | Quitar búsquedas y registros del caso DEMO; la celda queda «sin investigar» y muestra la causa. |
 | R-03-CA03 | T-026, T-031, T-042 | T-070 · caso de esta fila | Comparar búsqueda sin resultado y casos solo con E5, E7, V2/V3 o sin fuente oficial. Ver «sin evidencia suficiente» y causa específica. El mismo resultado es obligatorio para una celda con solo una propuesta pendiente pertinente; falta definir en §3.2/§4.4 cómo se asocia esa propuesta a la celda sin crear una afirmación. |
@@ -1495,12 +1507,14 @@ Cada criterio tiene tareas de implementación, una verificación asignada y un r
 | R-07-CA04 | T-035, T-064 | T-070 · comprobación 4 | Demostrar aislamiento con datos de ambos entornos y revisar HTML/PDF real sin personas, fuentes o afirmaciones DEMO. |
 | R-07-CA05 | T-010, T-035, T-050 | T-070 · comprobación 4 y consulta MCP | Consultar y escribir con IDs presentes en ambos entornos y probar credenciales separadas; verificar aislamiento incluso por MCP. |
 | R-07-CA06 | T-035, T-040, T-052 | T-070 · caso de esta fila | Antes de persistir y antes de enviar a IA, probar datos prohibidos, redes sociales, adivinación de correos y contacto. Verificar el filtrado o rechazo según las reglas de datos, el contexto serializado mínimo y el bloqueo al superar 8 000 caracteres. |
+| R-07-CA07 | T-013, T-021, T-030, T-070 | T-070 · caso de esta fila | Crear fuente D3 histórica sin clase y verificar que sigue NULL y sus evaluaciones no cambian; registrar A/B/C como `prueba_demo` con clase manual independiente. |
 | R-08-CA01 | T-041, T-044 | T-070 · comprobación 7 | Introducir texto DEMO con una instrucción incrustada y observar advertencia, sin cambiar reglas ni herramientas. |
 | R-08-CA02 | T-041, T-042 | T-070 · cierre de T-041/T-042 | Enviar JSON inválido al validador: causa JSON_INVALIDO y cero propuestas. |
 | R-08-CA03 | T-041, T-042, T-048 | T-070 · caso de esta fila | Comparar contrato conforme y salida con campo extra, tipo incorrecto o referencia inválida; solo lote íntegro se guarda como propuesto, sin aprobación. |
 | R-08-CA04 | T-041, T-042 | T-070 · caso mixto de R-12-CA06 | Mezclar fragmentos literales y uno ausente; registrar FRAGMENTO_NO_LOCALIZABLE y cero propuestas nuevas. |
 | R-08-CA05 | T-021, T-023, T-055, T-048 | T-072 · comprobación 12 | Interrumpir Gemini, Groq, MCP y n8n por separado y comprobar que el registro manual de evidencias funciona. Reutilizar T-072. |
 | R-08-CA06 | T-041, T-042, T-048 | T-070 · comprobación 7 y persistencia | Enviar JSON DEMO con contenido tratado como texto y verificar que solo PHP valida y persiste, sin ejecución. |
+| R-08-CA07 | T-041, T-042, T-048 | T-070 · caso de esta fila | Validar respuesta con las dos claves exactas y nueve campos; probar clave extra, campo faltante, enum/bool inválido, ID/E/V/estado añadido y lista vacía. Solo la forma válida persiste como propuesta sin evaluación. |
 | R-09-CA01 | T-033 | T-070 · caso de esta fila | Aplicar cuatro filtros de intersección a registros con coincidencias parciales y completas; revisar agrupación, fuentes y E/V. |
 | R-09-CA02 | T-033 | T-070 · caso de esta fila | Filtrar sin coincidencias; la vista muestra los filtros aplicados y un mensaje de resultado vacío sin afirmar inexistencia ni cobertura total. |
 | R-09-CA03 | T-033 | T-070 · caso de esta fila | Abrir lista y detalle de E5; ver rótulo «Sugerido por PREVERIX» distinguible. |
@@ -1549,16 +1563,16 @@ Cada criterio tiene tareas de implementación, una verificación asignada y un r
 | R-14-CA09 | T-064 | T-070 · caso de esta fila | Incluir E1 y otros E con V2/V3; conservar sección y respaldo, advertencia adyacente y exclusión de actualidad R00/R01. |
 | R-14-CA10 | T-064 | T-070 · caso de esta fila | Comparar dato restringido respaldado solo E2/E3/E4 contra E1 oficial con/sin versión activa aprobada; solo el último resulta publicable como hecho y se conservan apoyos adicionales. |
 | R-14-CA11 | T-010, T-035, T-064 | T-070 · comprobación 4 | Revisar reporte real y ambas bases con datos DEMO testigo; ninguna persona, fuente o afirmación DEMO aparece en real. |
-| R-15-CA01 | T-047, T-048, T-052, T-053 | T-070 · comprobación 8, con T-048 y T-052 | Agotamiento confirmado con cupo; contar un único envío Groq por operación, mismo esquema y ≤8 000 caracteres. Comparar aislados no confirmatorios. |
-| R-15-CA02 | T-047, T-055 | T-070 · comprobación 9 y causas no confirmatorias | Probar 429 aislado, JSON truncado y límite de contexto; informar causa indeterminada y aplicar el manejo normal de R-13 sin enviar a Groq por suposición. |
+| R-15-CA01 | T-047, T-048, T-052, T-053 | T-070 · comprobación 8, con T-048 y T-052 | Agotamiento confirmado y HTTP 503 de Groq con cupo; contar un único envío Gemini por operación, mismo esquema y ≤8 000 caracteres. Comparar aislados no confirmatorios. |
+| R-15-CA02 | T-047, T-055 | T-070 · comprobación 9 y causas no confirmatorias | Probar 429 aislado, JSON truncado y límite de contexto; informar causa indeterminada y aplicar el manejo normal de R-13 sin enviar a Gemini por suposición. HTTP 503 de Groq se trata como elegible, no como causa indeterminada. |
 | R-15-CA03 | T-047, T-052 | T-070 · escenarios de exclusión; T-072 · fallos controlados | Inyectar credenciales inválidas, fallo de validación, seguridad, red y caída del núcleo/MCP/n8n; cero respaldos en cada caso. |
-| R-15-CA04 | T-047, T-053 | T-070 · comprobación 8 y metadatos | Inspeccionar registro del intento Groq con operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo, sin claves ni cargas completas. |
-| R-15-CA05 | T-047, T-048, T-052 | T-070 · comprobación 8 | Ejecutar respaldo y observar texto exacto «Gemini sin cuota disponible; se utilizó Groq de respaldo». |
-| R-15-CA06 | T-047, T-053 | T-070 · comprobación 10; T-072 · presupuesto agotado | Con 19 consumidos, iniciar Gemini n.º 20; Groq rechazado sin reservar ni enviar. Repetir con tope ya agotado. |
-| R-15-CA07 | T-047, T-051, T-053 | T-070 · comprobación 11 y reenvío | Entregar respuesta tardía de Gemini tras ejecutar Groq y repetir el callback. Verificar descarte sin duplicar resultado ni consumo. Tras una recepción incierta, repetir el ID físico y comprobar que el cupo original permanece consumido y no sale otro envío. |
+| R-15-CA04 | T-047, T-053 | T-070 · comprobación 8 y metadatos | Inspeccionar registro del intento Gemini con operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo, sin claves ni cargas completas. |
+| R-15-CA05 | T-047, T-048, T-052 | T-070 · comprobación 8 | Ejecutar respaldo por cuota y por HTTP 503; observar texto exacto «Groq no disponible; se utilizó Gemini de respaldo». |
+| R-15-CA06 | T-047, T-053 | T-070 · comprobación 10; T-072 · presupuesto agotado | Con 19 consumidos, iniciar Groq n.º 20; Gemini rechazado sin reservar ni enviar. Repetir con tope ya agotado. |
+| R-15-CA07 | T-047, T-051, T-053 | T-070 · comprobación 11 y reenvío | Entregar respuesta tardía de Groq tras ejecutar Gemini y repetir el callback. Verificar descarte sin duplicar resultado ni consumo. Tras una recepción incierta, repetir el ID físico y comprobar que el cupo original permanece consumido y no sale otro envío. |
 | R-15-CA08 | T-004, T-008, T-041, T-046, T-048, T-052, T-060; T-009 (habilitación real de C5) | T-070 · paridad local e integración por componente; T-009 para habilitación real | Validar cargas equivalentes de ambos proveedores con el mismo contrato, reglas semánticas, fuente, E/V, aislamiento DEMO y revisión humana, sin aprobar ni editar estados. Guardar evidencia real separada por componente; el cierre C6 depende de precisar §5.3. |
-| R-15-CA09 | T-047, T-055 | T-072 · fallo o falta de configuración/cuota de Groq | Probar Groq fallido, sin configuración o sin cuota; parcial con causa consultable y continuidad manual. |
-| R-15-CA10 | T-047, T-048, T-052 | T-070 · caso de esta fila | Con agotamiento confirmado aún vigente, iniciar nueva operación y observar primer envío a Groq con causa registrada; al terminar la ventana, volver a Gemini. |
+| R-15-CA09 | T-047, T-055 | T-072 · fallo o falta de configuración/cuota de Gemini | Probar Gemini fallido, sin configuración o sin cuota; parcial con causa consultable y continuidad manual. |
+| R-15-CA10 | T-047, T-048, T-052 | T-070 · caso de esta fila | Con Groq sin configurar y Gemini disponible, iniciar operación directa en Gemini y registrar el proveedor seleccionado. |
 
 ### Invariantes
 

@@ -1,0 +1,24 @@
+-- Permisos de escritura D4 para la cuenta PHP DEMO existente. Sin DDL, DELETE ni acceso a real.
+GRANT INSERT ON preverix_demo.fuente TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.unidad_organizativa TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.cargo TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.persona TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.vinculo TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.afirmacion TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.afirmacion_version TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.afirmacion_fuente TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.evaluacion TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.revision TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.afirmacion_celda TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.presupuesto_ia TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.operacion_ia TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.intento_ia TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.ingesta TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.propuesta TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.descarte TO 'preverix_php_demo'@'127.0.0.1';
+GRANT INSERT ON preverix_demo.extraccion_identidad TO 'preverix_php_demo'@'127.0.0.1';
+GRANT UPDATE (version_activa_id) ON preverix_demo.afirmacion TO 'preverix_php_demo'@'127.0.0.1';
+GRANT UPDATE (afirmacion_version_id) ON preverix_demo.propuesta TO 'preverix_php_demo'@'127.0.0.1';
+GRANT UPDATE (intentos_consumidos, intentos_reservados) ON preverix_demo.presupuesto_ia TO 'preverix_php_demo'@'127.0.0.1';
+GRANT UPDATE (estado, resultado_json) ON preverix_demo.operacion_ia TO 'preverix_php_demo'@'127.0.0.1';
+GRANT UPDATE (estado, autorizacion_envio, motivo, consumo) ON preverix_demo.intento_ia TO 'preverix_php_demo'@'127.0.0.1';

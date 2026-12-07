@@ -44,7 +44,7 @@ Una acción como «investigar canal oficial» podrá guardarse con limitación e
 
 Gemini permanece como proveedor obligatorio del Documento 2. El respaldo Groq definido por el equipo en K.6 del D0 no altera el control: cualquiera de sus salidas pasa por los mismos validadores PHP y la misma transacción, sin autoaprobación.
 
-La extensión Groq se conserva como decisión del D0, no como exigencia del Documento 2. Se limita a agotamiento confirmado de cuota/tokens de Gemini, máximo un intento Groq por operación y presupuesto local combinado de 20 envíos físicos. Un 429 sin causa confirmada, JSON inválido, falta de credenciales o una instrucción maliciosa no activan respaldo por sí solos. Repetir el mismo identificador de intento no produce otro envío ni otra reserva; un nuevo envío físico requiere nuevo intento y cupo. Sin cupo o si falla el respaldo, se informa parcialidad y continúa el trabajo manual. La conmutación tampoco puede producir persistencia duplicada por una respuesta tardía.
+Groq es el proveedor principal y Gemini el respaldo ante agotamiento confirmado de cuota/tokens o una respuesta HTTP 503 de Groq. Se permite máximo un intento Gemini de respaldo por operación, bajo el presupuesto local combinado de 20 envíos físicos. Si Groq no está configurado, Gemini se usa directamente. Un 429 sin causa confirmada, JSON inválido, credenciales inválidas o una instrucción maliciosa no activan respaldo por sí solos. Repetir el mismo identificador de intento no produce otro envío ni otra reserva; un nuevo envío físico requiere nuevo intento y cupo. Sin cupo o si falla el respaldo, se informa parcialidad y continúa el trabajo manual. La conmutación tampoco puede producir persistencia duplicada por una respuesta tardía.
 
 ## 3. Alternativas descartadas
 

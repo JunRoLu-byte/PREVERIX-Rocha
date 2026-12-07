@@ -21,8 +21,8 @@ Groq es un respaldo adicional definido por el D0, no una exigencia del Documento
 | Capa | Tecnología del proyecto | Responsabilidad |
 | --- | --- | --- |
 | Web | PHP y MySQL sobre XAMPP; HTML, CSS y JavaScript sin frameworks | Reglas, acceso del operador, persistencia, validación, historial, presupuesto y reporte. |
-| IA principal | API de Gemini con JSON estructurado | Extracción y razonamiento a partir del contexto permitido. |
-| IA de respaldo | API de Groq con salida JSON validada | Continuidad cuando Gemini agota cuota/tokens; mismo contrato, reglas y revisión. |
+| IA principal | API de Groq con salida JSON estructurada | Extracción y razonamiento a partir del contexto permitido. |
+| IA de respaldo | API de Gemini con JSON validado | Continuidad ante cuota agotada o HTTP 503 de Groq; mismo contrato, reglas y revisión. Si Groq no está configurado, Gemini se usa directamente. |
 | Acceso del agente | Servidor MCP en Python de solo lectura | Herramientas acotadas de consulta a datos autorizados del expediente. |
 | Orquestación | n8n | Coordinar llamadas autorizadas y acceso MCP del estratega. |
 | Versionado y diagramas | GitHub y Mermaid dentro de Markdown | Especificación versionada y diagramas editables. |
@@ -33,7 +33,7 @@ El motor definido y requerido es MySQL Server; MariaDB no es sustituto admitido.
 
 Las versiones instaladas de XAMPP/PHP/MySQL, Python/SDK MCP, n8n y modelos Gemini/Groq se verifican y registran en `tech.md`, junto con el método de comprobación. No inventar versiones ni sustituirlas por «última». La versión mínima funcional de C1–C6 se refiere al alcance de C, no a números de versión.
 
-PHP es la autoridad de negocio y la única vía de escritura. n8n actúa como cliente MCP para el estratega y coordina Gemini y el respaldo Groq con autorización del núcleo. MCP no aloja escritura ni acepta SQL libre. Herramientas previstas: consultar_expediente, consultar_cargos, consultar_evidencias, consultar_vacios_matriz y consultar_presupuesto_ia. El diseño especifica parámetros, acceso al entorno, errores y respuestas de cada herramienta.
+PHP es la autoridad de negocio y la única vía de escritura. n8n actúa como cliente MCP para el estratega y coordina Groq y el respaldo Gemini con autorización del núcleo. MCP no aloja escritura ni acepta SQL libre. Herramientas previstas: consultar_expediente, consultar_cargos, consultar_evidencias, consultar_vacios_matriz y consultar_presupuesto_ia. El diseño especifica parámetros, acceso al entorno, errores y respuestas de cada herramienta.
 
 El auditor mantiene cálculo determinista en PHP, contrato JSON y listado de vacíos. Puede utilizar Gemini, o Groq bajo la política de respaldo, para proponer redacción o tareas, bajo revisión y presupuesto, sin alterar estados calculados. Se requieren tres contratos de componentes de IA; pueden compartir modelos y servicios. Si Gemini falla, el auditor conserva su salida determinista.
 
@@ -91,24 +91,24 @@ Flujo: abrir expediente y entorno → registrar fuente permitida → ingresar ma
 - Design.md definirá reserva atómica, concurrencia, idempotencia, errores y el arranque local. Son mecanismos técnicos para cumplir los comportamientos, no nuevas funciones comerciales.
 - Credenciales fuera de Git; .env excluido desde el inicio. No conservar cargas del expediente en historiales de ejecución n8n. Enviar a Gemini o Groq únicamente contexto permitido y mínimo. Aplicar minimización antes de guardar y antes de enviar.
 
-## Política Gemini → Groq del D0
+## Política Groq → Gemini del D0
 
-Gemini es principal; Groq se usa únicamente cuando se confirma que la solicitud a Gemini no puede completarse por agotamiento de cuota de tokens o del cupo del proveedor, o que ese agotamiento sigue vigente. No se requiere agotar intencionalmente una cuota para activar o probar el respaldo.
+Groq es principal; Gemini es respaldo ante agotamiento confirmado de cuota/tokens de Groq o ante una respuesta HTTP 503 por indisponibilidad temporal. Si Groq no está configurado y Gemini sí, se usa Gemini directamente. No se requiere agotar intencionalmente una cuota para activar o probar el respaldo.
 
-1. PHP verifica reglas, configuración y presupuesto local antes de cualquier envío. El cupo local sigue siendo 20 intentos físicos totales por expediente entre ambos proveedores; cambiar a Groq no lo reinicia ni lo amplía.
-2. Distinguir la cuota externa de Gemini, el presupuesto local del producto y el límite de contexto/salida de una solicitud. Alcanzar el máximo de contexto o recibir JSON truncado no demuestra cuota agotada.
-3. El adaptador verifica la causa reportada por Gemini. Un error HTTP 429 aislado no basta: puede ser un límite temporal de frecuencia. Si la respuesta no permite clasificar agotamiento, informar causa indeterminada y aplicar el manejo normal, sin activar Groq por suposición.
-4. Ante agotamiento confirmado, reservar un intento local y enviar a Groq el contexto mínimo permitido y el mismo esquema lógico, máximo 8 000 caracteres. Si ya se conoce que Gemini continúa sin cuota, puede dirigirse la siguiente operación a Groq sin un envío fallido innecesario; registrar esa decisión y su fundamento. El diseño define cómo se comprueba recuperación de Gemini.
-5. Un envío a Gemini y uno a Groq son dos intentos. Máximo un intento Groq de respaldo por operación lógica, sin ciclos entre proveedores ni reintentos automáticos indefinidos. Cada intento físico tiene ID propio y comparte un ID de operación; no duplicar persistencia si llega una respuesta tardía de Gemini.
+1. PHP verifica reglas, configuración y presupuesto local antes de cualquier envío. El cupo local sigue siendo 20 intentos físicos totales por expediente entre ambos proveedores; cambiar a Gemini no lo reinicia ni lo amplía.
+2. Distinguir la cuota externa de Groq, el presupuesto local del producto y el límite de contexto/salida de una solicitud. Alcanzar el máximo de contexto o recibir JSON truncado no demuestra cuota agotada.
+3. El adaptador verifica la causa reportada por Groq. Un error HTTP 429 aislado no basta: puede ser un límite temporal de frecuencia. HTTP 503 habilita respaldo por indisponibilidad temporal; otros errores sin causa clasificable siguen el manejo normal. No se activa un segundo respaldo si falla Gemini.
+4. Ante agotamiento confirmado o HTTP 503 de Groq, si el máximo de envíos por operación aún deja un intento disponible y Gemini está configurado, reservar un intento local y enviar a Gemini el contexto mínimo permitido y el mismo esquema lógico, máximo 8 000 caracteres. Si Groq no está configurado pero Gemini sí, dirigir la operación directamente a Gemini sin un envío Groq fallido; registrar el proveedor utilizado. El diseño define cómo se comprueba la recuperación de Groq.
+5. Un envío a Groq y uno a Gemini son dos intentos. Máximo un intento Gemini de respaldo por operación lógica, sin ciclos entre proveedores ni reintentos automáticos indefinidos. Cada intento físico tiene ID propio y comparte un ID de operación; no duplicar persistencia si llega una respuesta tardía de Groq.
 6. No activar Groq por fallo de credenciales, error de validación, rechazo de seguridad, falta de Internet o caída del núcleo/MCP/n8n. El respaldo no evita esas restricciones ni modifica las reglas de datos.
 7. Elegir y verificar en tech.md un modelo Groq compatible con el contrato. Groq documenta soporte JSON Schema limitado a determinados modelos; JSON válido por sí solo no garantiza el esquema. PHP valida estructura, tipos, referencias y reglas semánticas con cualquiera de los proveedores. Fuente técnica: [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs), consultada el 05/12/2026.
 8. n8n obtiene por MCP de solo lectura el contexto autorizado antes de solicitar la respuesta final del estratega. No suponer que el modelo Groq admite simultáneamente todas las funciones de Gemini ni conceder nuevas herramientas al cambiar de proveedor.
 9. Cada salida mantiene el mismo contrato de C4/C5/C6, fuente obligatoria para afirmaciones, E/V, separación DEMO y revisión humana. Groq no aprueba datos ni modifica estados por sí solo.
-10. Informar en la interfaz «Gemini sin cuota disponible; se utilizó Groq de respaldo». Registrar operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo si la API lo devuelve; no registrar claves ni cargas completas. El cambio de proveedor no altera silenciosamente el historial.
+10. Informar en la interfaz «Groq no disponible; se utilizó Gemini de respaldo» cuando ocurra una conmutación. Registrar operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo si la API lo devuelve; no registrar claves ni cargas completas. El cambio de proveedor no altera silenciosamente el historial.
 11. Si Groq carece de configuración, falla o agota su cuota, informar el resultado parcial y continuar con registro manual, auditoría PHP y reporte. Si se agota el presupuesto local combinado, no llamar a ninguno.
 12. Configurar GEMINI_API_KEY, GROQ_API_KEY, GEMINI_MODEL y GROQ_MODEL fuera del código y de Git. Las claves son del servidor; no enviarlas al navegador.
 
-Aceptación de R-15: simular agotamiento confirmado de Gemini y comprobar un único envío Groq, respuesta validada y aviso visible; simular 429 sin causa confirmada y comprobar que no se activa respaldo por suposición; comprobar que con 19 intentos consumidos y un intento Gemini número 20 no se llama a Groq; comprobar alternativa manual si falla Groq y ausencia de duplicados ante una respuesta tardía.
+Aceptación de R-15: simular agotamiento confirmado y HTTP 503 de Groq, y comprobar en ambos casos un único envío Gemini, respuesta validada y aviso visible; simular 429 sin causa confirmada y comprobar que no se activa respaldo por suposición; verificar que Gemini se usa directamente cuando Groq no está configurado; comprobar presupuesto compartido, alternativa manual si falla Gemini y ausencia de duplicados ante una respuesta tardía.
 
 Propagar a tech.md, reglas-preverix.md, requirements.md, design.md, tasks.md y validacion.md. Documentar la estrategia de conmutación, alternativas y consecuencias en los ADR existentes, conservando la estructura de entrega definida en L.
 

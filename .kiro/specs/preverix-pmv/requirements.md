@@ -6,7 +6,7 @@ PREVERIX PMV
 
 PREVERIX es un PMV que organiza evidencia verificable del cliente Minera Las Bambas para el responsable comercial de un proveedor de rejillas, plataformas y tuberías FRP/PRFV. Identifica cargos y canales oficiales, declara vacíos y propone pasos hacia R01 (recepción de una solicitud de cotización real por vía oficial), sin prometer ventas ni RFQ y sin efectuar contacto.
 
-El alcance se limita a seis componentes: C1 Expediente, C2 Evidencias, C3 Directorio y mapa, C4 Extractor, C5 Auditor y C6 Estratega con reporte HTML imprimible. Se respetan las exclusiones del D0 (sin búsqueda automática masiva, sin redes sociales, sin correos/teléfonos personales, sin envíos, sin RFQ ficticias, sin cuentas multicliente, sin aprobación automática) y el stack de tech.md: PHP/MySQL sobre XAMPP, Gemini como IA principal, Groq como respaldo exclusivo por agotamiento confirmado de cuota/tokens, servidor MCP Python de solo lectura y n8n como orquestador. PHP es la autoridad de negocio y la única vía de escritura.
+El alcance se limita a seis componentes: C1 Expediente, C2 Evidencias, C3 Directorio y mapa, C4 Extractor, C5 Auditor y C6 Estratega con reporte HTML imprimible. Se respetan las exclusiones del D0 (sin búsqueda automática masiva, sin redes sociales, sin correos/teléfonos personales, sin envíos, sin RFQ ficticias, sin cuentas multicliente, sin aprobación automática) y el stack de tech.md: PHP/MySQL sobre XAMPP, Groq como IA principal, Gemini como respaldo ante agotamiento confirmado de cuota/tokens o HTTP 503 de Groq, servidor MCP Python de solo lectura y n8n como orquestador. PHP es la autoridad de negocio y la única vía de escritura.
 
 Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0 sección J), con historias de usuario y criterios EARS observables en español. Cubre los invariantes INV-1 a INV-8 en criterios explícitos.
 
@@ -53,7 +53,9 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 3. **R-02-CA03** — WHEN el operador registre o edite un cargo, THE PREVERIX SHALL conservar `titulo_original`, `idioma` y `traduccion` en campos independientes, de modo que traducir no modifique el original.
 4. **R-02-CA04** — WHEN el operador registre un vínculo, THE PREVERIX SHALL permitir fechas de inicio y fin opcionales y SHALL inferir que la ausencia de fecha de fin no implica continuidad.
 5. **R-02-CA05** — IF una afirmación de cargo se registra con traducción pero sin título original, THEN THE PREVERIX SHALL rechazar el registro con causa «título original obligatorio».
-6. **R-02-CA06** — WHEN el operador declare una vacante de cargo, THE PREVERIX SHALL registrarla únicamente si una fuente oficial del cliente respalda expresamente esa condición, mediante una afirmación con respaldo oficial E1 que documenta la vacancia, conforme a R-01, sin inferirla de la ausencia de titular.
+6. **R-02-CA06** — WHEN el operador declare una vacante confirmada de cargo, THE PREVERIX SHALL registrarla únicamente si una fuente oficial del cliente respalda expresamente esa condición, mediante una afirmación con respaldo oficial E1 que documenta la vacancia, conforme a R-01, sin inferirla de la ausencia de titular ni de un reporte de terceros.
+7. **R-02-CA07** — WHEN una fuente de terceros informe que un cargo está vacante, THE PREVERIX SHALL conservar la afirmación como vacancia reportada, con fuente y estado E4; no SHALL mostrarla como vacancia confirmada ni como hecho E1.
+8. **R-02-CA08** — WHEN una propuesta documente un título de persona, THE PREVERIX SHALL conservar el título literal como afirmación versionada sobre la persona, con idioma y traducción española opcional asociados a la versión; SHALL dejar la traducción NULL si la fuente y el operador no proporcionan una traducción aprobada, sin crear un cargo para almacenarla.
 
 ### Requirement 3: Auditoría de las nueve celdas (C5) [R-03]
 
@@ -122,6 +124,7 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 4. **R-07-CA04** — WHEN se genere un reporte del entorno real, THE PREVERIX SHALL excluir todo dato DEMO; los datos DEMO permanecen en `preverix_demo`.
 5. **R-07-CA05** — WHEN el operador opere en un entorno, THE PREVERIX SHALL restringir todas las consultas y escrituras a ese entorno (selección de conexión verificada), sin cruce entre bases DEMO y real.
 6. **R-07-CA06** — WHEN se valide antes de guardar y antes de enviar a IA, THE PREVERIX SHALL aplicar minimización de contexto y las restricciones de datos, sin redes sociales, adivinación de correos ni contacto.
+7. **R-07-CA07** — WHEN se registre la clase de evidencia de una fuente, THE PREVERIX SHALL conservarla separada de `fuente.tipo` y asignada por el operador; para fuentes históricas sin clase SHALL conservar NULL y no SHALL inferirla de `tipo` ni recalcular sus evaluaciones. Una corrección SHALL registrarse en una fila nueva y conservar la original; dado que D3 no modela un vínculo de sucesión, no SHALL inventarse uno.
 
 ### Requirement 8: Aislamiento de instrucciones y validación del extractor (C4, INV-7) [R-08]
 
@@ -135,6 +138,7 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 4. **R-08-CA04** — IF una propuesta contiene un fragmento no localizable literalmente en el texto de la fuente, THEN THE PREVERIX SHALL rechazar la propuesta con causa «fragmento no localizable».
 5. **R-08-CA05** — WHEN Gemini, Groq, MCP o n8n no estén disponibles, THE PREVERIX SHALL mantener el registro manual de evidencias sin interrupción.
 6. **R-08-CA06** — THE PREVERIX SHALL nunca ejecutar contenido JSON como código; solo PHP persiste y valida.
+7. **R-08-CA07** — WHEN el extractor devuelva una respuesta, THE PREVERIX SHALL aceptar únicamente un objeto raíz con `afirmaciones` e `instrucciones_detectadas`; cada elemento de `afirmaciones` SHALL tener exactamente `sujeto_tipo`, `sujeto`, `atributo`, `valor`, `texto_literal`, `idioma`, `traduccion_es`, `es_inferencia` y `es_vacante`. La salida SHALL excluir IDs, fuente, E/V, estado de revisión y metadatos de operación; estos últimos son creados por PHP.
 
 ### Requirement 9: Filtros del directorio y mapa (C3, INV-5) [R-09]
 
@@ -142,7 +146,7 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 
 #### Acceptance Criteria
 
-1. **R-09-CA01** — WHEN el operador aplique filtros por familia (compras, materiales, usuario técnico), nivel (gerencia, jefatura, profesional), estado E (E1–E7) o estado V (V1–V3), THE PREVERIX SHALL combinar los filtros por intersección y mostrar solo las coincidencias, agrupadas por familia/nivel, con fuentes y estados E/V visibles por cargo.
+1. **R-09-CA01** — WHEN el operador aplique filtros por familia (compras, materiales, usuario técnico o contratos), nivel (gerencia, jefatura, profesional), estado E (E1–E7) o estado V (V1–V3), THE PREVERIX SHALL combinar los filtros por intersección y mostrar solo las coincidencias, agrupadas por familia/nivel, con fuentes y estados E/V visibles por cargo. Familia o nivel NULL SHALL mostrarse como «No determinado» y no SHALL asignarse por inferencia.
 2. **R-09-CA02** — WHEN el resultado de un filtro esté vacío, THE PREVERIX SHALL mostrar un mensaje de resultado vacío con los filtros aplicados y SHALL abstenerse de declarar inexistencia de cargos o cobertura total de la investigación.
 3. **R-09-CA03** — WHEN el directorio muestre una afirmación E5 en detalle o en lista, THE PREVERIX SHALL rotularla «Sugerido por PREVERIX» de forma distinguible de los hechos.
 4. **R-09-CA04** — WHEN el operador consulte el directorio en un entorno, THE PREVERIX SHALL aplicar el aislamiento bidireccional real/DEMO en los filtros: los filtros del entorno real no devuelven datos DEMO y los del entorno DEMO no devuelven datos reales.
@@ -203,7 +207,7 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 1. **R-13-CA01** — WHEN la operación no pueda completarse por falta de Internet, caída de MCP o n8n, agotamiento del presupuesto local o ausencia de cuota en ambos proveedores, THE PREVERIX SHALL identificar e informar la causa concreta, conservar los datos registrados y permitir auditoría PHP determinista, registro manual y reporte.
 2. **R-13-CA02** — WHEN la auditoría se ejecute sin IA, THE PREVERIX SHALL producir el listado de vacíos y el estado de las nueve celdas con el mismo contrato JSON que con IA, sin inventar resultados ni redacciones.
 3. **R-13-CA03** — WHEN el presupuesto local de 20 intentos por expediente esté agotado, THE PREVERIX SHALL no enviar solicitudes a ningún proveedor (Gemini ni Groq) y SHALL informar el agotamiento con la alternativa manual.
-4. **R-13-CA04** — IF el auditor usa IA (Gemini o Groq de respaldo) para redacción o tareas, THEN THE PREVERIX SHALL aplicar revisión humana y presupuesto, sin que la IA altere los estados calculados por PHP.
+4. **R-13-CA04** — IF el auditor usa IA (Groq o Gemini de respaldo) para redacción o tareas, THEN THE PREVERIX SHALL aplicar revisión humana y presupuesto, sin que la IA altere los estados calculados por PHP.
 5. **R-13-CA05** — WHEN falte acceso o presupuesto, THE PREVERIX SHALL conservar los datos y ofrecer el resultado parcial con su causa, sin completar datos por suposición (regla 6).
 6. **R-13-CA06** — WHEN se produzca un resultado parcial, THE PREVERIX SHALL registrarlo con su causa, las partes completadas y las partes omitidas, de forma observable y consultable.
 7. **R-13-CA07** — THE PREVERIX SHALL calcular los estados de auditoría de forma determinista y verificable: con los mismos datos registrados, el núcleo PHP/MySQL produce una salida idéntica en ejecuciones repetidas, calculada solo desde los respaldos registrados.
@@ -226,35 +230,35 @@ Este documento formaliza R-01 a R-08 (estables, D0 sección E) y R-09 a R-15 (D0
 10. **R-14-CA10** — IF un dato real restringido (organización, sede, canal, cargo, persona real, vínculo) solo tiene respaldos E2, E3 o E4 sin fuente oficial pública del cliente, THEN THE PREVERIX SHALL no publicarlo como hecho real en el reporte; los datos reales restringidos requieren respaldo E1 (fuente oficial pública), revisión aprobada y versión activa; los respaldos E2/E3/E4 se conservan como evidencia adicional de lo que declaran, sin sustituir la fuente oficial.
 11. **R-14-CA11** — WHEN se genere el reporte real, THE PREVERIX SHALL excluir todo dato DEMO (personas DEMO-, fuentes de prueba DEMO y afirmaciones de prueba) y SHALL mantenerlos confinados al entorno `preverix_demo` (R-07-CA04).
 
-### Requirement 15: Respaldo Groq por agotamiento de Gemini (C4, C6; apoyo IA de C5) [R-15]
+### Requirement 15: Groq principal y respaldo Gemini (C4, C6; apoyo IA de C5) [R-15]
 
-**User Story:** Como operador, quiero continuar con Groq cuando Gemini agote su cuota/tokens, para conservar el trabajo y obtener una respuesta revisable bajo el mismo contrato.
+**User Story:** Como operador, quiero continuar con Gemini cuando Groq agote su cuota/tokens o responda HTTP 503, para conservar el trabajo y obtener una respuesta revisable bajo el mismo contrato.
 
 #### Acceptance Criteria
 
-1. **R-15-CA01** — WHEN se confirme el agotamiento de cuota/tokens de Gemini mediante confirmación clasificada (un 429 aislado, un JSON truncado o un límite de contexto NO constituyen confirmación por sí solos) y exista presupuesto local disponible y configuración Groq válida, THE PREVERIX SHALL reservar un intento local y enviar la solicitud a Groq exactamente una vez por operación lógica, con el contexto mínimo permitido (≤8 000 caracteres) y el mismo esquema JSON de contrato, sin ciclos ni reintentos.
-2. **R-15-CA02** — WHEN la causa del fallo de Gemini no sea clasificable como agotamiento confirmado, THE PREVERIX SHALL no activar Groq por suposición, informar causa indeterminada y aplicar el manejo normal (R-13).
-3. **R-15-CA03** — THE PREVERIX SHALL no activar Groq ante fallo de credenciales, error de validación, rechazo de seguridad, falta de Internet o caída del núcleo/MCP/n8n.
-4. **R-15-CA04** — WHEN un intento Groq de respaldo se ejecute, THE PREVERIX SHALL registrar operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo de presupuesto, sin registrar claves ni cargas completas.
-5. **R-15-CA05** — WHEN un intento Groq de respaldo se ejecute, THE PREVERIX SHALL mostrar en la interfaz el aviso visible «Gemini sin cuota disponible; se utilizó Groq de respaldo».
-6. **R-15-CA06** — WHEN el presupuesto local combinado de 20 intentos esté agotado, THE PREVERIX SHALL no enviar solicitudes a ningún proveedor; en particular, con 19 intentos consumidos y el intento Gemini número 20 en curso, THE PREVERIX SHALL no llamar a Groq, sin reinicio ni ampliación del presupuesto.
-7. **R-15-CA07** — WHEN llegue una respuesta tardía de Gemini tras haberse ejecutado el respaldo Groq, THE PREVERIX SHALL no duplicar persistencia ni consumir cupo adicional, usando el identificador de operación compartido y el intento físico propio ya registrado.
-8. **R-15-CA08** — WHEN se valide la salida de Groq, THE PREVERIX SHALL aplicar el mismo contrato y validación PHP que con Gemini: estructura, tipos, referencias, semántica, fuente obligatoria, E/V, separación DEMO y revisión humana; Groq no aprueba datos ni modifica estados.
-9. **R-15-CA09** — IF Groq falle, carezca de configuración o agote su cuota, THEN THE PREVERIX SHALL informar el resultado parcial y mantener la alternativa manual (R-13).
-10. **R-15-CA10** — WHEN el agotamiento de Gemini ya esté vigente y confirmado, THE PREVERIX SHALL permitir dirigir la siguiente operación directamente a Groq sin un envío fallido innecesario, registrando la decisión y su fundamento.
+1. **R-15-CA01** — WHEN se confirme el agotamiento de cuota/tokens de Groq mediante clasificación (un 429 aislado, un JSON truncado o un límite de contexto NO constituyen confirmación por sí solos) O Groq responda HTTP 503, y exista presupuesto local, un envío disponible dentro del máximo por operación y configuración Gemini válida, THE PREVERIX SHALL reservar un intento local y enviar la solicitud a Gemini exactamente una vez por operación lógica, con el contexto mínimo permitido (≤8 000 caracteres) y el mismo esquema JSON de contrato, sin ciclos ni reintentos.
+2. **R-15-CA02** — WHEN la causa del fallo de Groq no sea clasificable como agotamiento confirmado y no sea HTTP 503, THE PREVERIX SHALL no activar Gemini por suposición, informar causa indeterminada y aplicar el manejo normal (R-13).
+3. **R-15-CA03** — THE PREVERIX SHALL no activar Gemini ante fallo de credenciales, error de validación, rechazo de seguridad, falta de Internet o caída del núcleo/MCP/n8n. Si Groq no está configurado pero Gemini sí, se permite usar Gemini directamente.
+4. **R-15-CA04** — WHEN un intento Gemini de respaldo se ejecute, THE PREVERIX SHALL registrar operación, intento, proveedor, modelo, componente, motivo, resultado, fecha y consumo de presupuesto, sin registrar claves ni cargas completas.
+5. **R-15-CA05** — WHEN un intento Gemini de respaldo se ejecute, THE PREVERIX SHALL mostrar en la interfaz el aviso visible «Groq no disponible; se utilizó Gemini de respaldo».
+6. **R-15-CA06** — WHEN el presupuesto local combinado de 20 intentos esté agotado, THE PREVERIX SHALL no enviar solicitudes a ningún proveedor; en particular, con 19 intentos consumidos y el intento Groq número 20 en curso, THE PREVERIX SHALL no llamar a Gemini, sin reinicio ni ampliación del presupuesto.
+7. **R-15-CA07** — WHEN llegue una respuesta tardía de Groq tras haberse ejecutado el respaldo Gemini, THE PREVERIX SHALL no duplicar persistencia ni consumir cupo adicional, usando el identificador de operación compartido y el intento físico propio ya registrado.
+8. **R-15-CA08** — WHEN se valide la salida del proveedor activo o de respaldo, THE PREVERIX SHALL aplicar el mismo contrato y validación PHP: estructura, tipos, referencias, semántica, fuente obligatoria, E/V, separación DEMO y revisión humana; ninguna IA aprueba datos ni modifica estados.
+9. **R-15-CA09** — IF Gemini de respaldo falle, carezca de configuración o agote su cuota, THEN THE PREVERIX SHALL informar el resultado parcial y mantener la alternativa manual (R-13).
+10. **R-15-CA10** — WHEN Groq no esté configurado y Gemini sí, THE PREVERIX SHALL permitir dirigir la operación directamente a Gemini, registrando el proveedor seleccionado.
 
 ## Trazabilidad: requisito → componente → invariante
 
 | Requisito | Componente | Invariantes cubiertos | Criterios que materializan la cobertura |
 | --- | --- | --- | --- |
 | R-01 | C2 | INV-1 | R-01-CA01…CA04 |
-| R-02 | C2 | INV-2, INV-3 | R-02-CA01…CA06 |
+| R-02 | C2 | INV-2, INV-3 | R-02-CA01…CA08 |
 | R-03 | C5 | INV-5 (indirecto, estados) | R-03-CA01…CA09 |
 | R-04 | C2 | INV-1 (respaldos registrados) | R-04-CA01…CA06 |
 | R-05 | C6 | INV-5 | R-05-CA01…CA05 |
 | R-06 | C3 | INV-4, INV-5 | R-06-CA01…CA07 |
-| R-07 | C2 | INV-8 | R-07-CA01…CA06 |
-| R-08 | C4 | INV-7 | R-08-CA01…CA06 |
+| R-07 | C2 | INV-8 | R-07-CA01…CA07 |
+| R-08 | C4 | INV-7 | R-08-CA01…CA07 |
 | R-09 | C3 | INV-5 | R-09-CA01…CA08 |
 | R-10 | C1 | — | R-10-CA01…CA06 |
 | R-11 | C1 | INV-6 | R-11-CA01…CA08 |
@@ -274,7 +278,7 @@ Los quince requisitos R-01 a R-15 son obligatorios para el PMV. R-01/R-02/R-03/R
 - Presupuesto local de 20 intentos físicos de IA por expediente (Gemini + Groq combinados, sin reinicio al cambiar proveedor). R-13-CA03, R-15-CA06.
 - Texto contextual máximo de 8 000 caracteres por solicitud, sin fragmentación para eludir el límite. R-15-CA01.
 - Ventanas de vigencia 12/24 meses según POL-VIG-01. R-06-CA03.
-- Gemini principal / Groq respaldo exclusivo por agotamiento confirmado de cuota/tokens. R-15.
+- Groq principal / Gemini respaldo por agotamiento confirmado de cuota/tokens o HTTP 503 de Groq; uso directo de Gemini si Groq no está configurado. R-15.
 
 ### Preguntas pendientes (no bloquean el diseño general; se resuelven en design.md/tech.md antes de cerrar cada área afectada)
 - Modelos Gemini/Groq exactos y verificación del contrato JSON de cada uno (destino: tech.md).

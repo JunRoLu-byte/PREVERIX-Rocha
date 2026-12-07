@@ -131,7 +131,7 @@ preverix_page_start($environment, $operator, 'detalle', $backUrl, $caseSummary, 
             <div><dt>Título original</dt><dd><?= preverix_html($subject['titulo_original']) ?></dd></div>
             <div><dt>Idioma</dt><dd><?= preverix_html($subject['idioma']) ?></dd></div>
             <div><dt>Traducción</dt><dd><?= preverix_html($subject['traduccion'] ?? 'Desconocido') ?></dd></div>
-            <div><dt>Familia / nivel</dt><dd><?= preverix_html(PREVERIX_DIRECTORY_FAMILIES[$subject['familia']] . ' / ' . PREVERIX_DIRECTORY_LEVELS[$subject['nivel']]) ?></dd></div>
+            <div><dt>Familia / nivel</dt><dd><?= preverix_html((PREVERIX_DIRECTORY_FAMILIES[$subject['familia'] ?? ''] ?? 'No determinado') . ' / ' . (PREVERIX_DIRECTORY_LEVELS[$subject['nivel'] ?? ''] ?? 'No determinado')) ?></dd></div>
         <?php elseif ($request['tipo'] === 'persona'): ?>
             <div><dt>Nombre</dt><dd><?= preverix_html($subject['nombre']) ?></dd></div>
             <div><dt>Identificador</dt><dd><?= preverix_html($subject['identificador']) ?></dd></div>
@@ -280,6 +280,8 @@ function preverix_detail_version(array $version): void
         <?php endif; ?>
         <dl class="facts">
             <div class="wide"><dt>Valor</dt><dd><?= preverix_html($version['valor']) ?></dd></div>
+            <?php if (!empty($version['idioma'])): ?><div><dt>Idioma original</dt><dd><?= preverix_html($version['idioma']) ?></dd></div><?php endif; ?>
+            <?php if (!empty($version['traduccion_es'])): ?><div class="wide"><dt>Traducción al español</dt><dd><?= preverix_html($version['traduccion_es']) ?></dd></div><?php endif; ?>
             <div><dt>Fecha efectiva del atributo</dt><dd><?= preverix_html($version['fecha_efectiva_atributo'] ?? 'Desconocido') ?></dd></div>
             <div><dt>Fecha de fin del atributo</dt><dd><?= preverix_html($version['fecha_fin_atributo'] ?? 'Desconocido') ?></dd></div>
             <div><dt>Autor</dt><dd><?= preverix_html($version['autor']) ?></dd></div>
@@ -312,6 +314,9 @@ function preverix_detail_version(array $version): void
                         <div class="wide"><dt>Clasificación de los respaldos</dt><dd><?php foreach ($trace['clases'] as $sourceId => $class): ?>#<?= preverix_html($sourceId) ?>: <?= preverix_html($class) ?>; <?php endforeach; ?></dd></div>
                         <div class="wide"><dt>Independencia revisada</dt><dd><?= preverix_html($trace['independencia_motivo'] ?: 'No declarada') ?></dd></div>
                         <div class="wide"><dt>Razonamiento y versiones de base</dt><dd><?= preverix_html($trace['razonamiento'] ?: 'No aplica') ?><?php foreach ($trace['bases'] as $base): ?><br><?= preverix_html($base) ?><?php endforeach; ?></dd></div>
+                    <?php elseif (is_array($trace) && ($trace['d4'] ?? null) === 1): ?>
+                        <?php if (!empty($trace['es_vacante'])): ?><div class="wide"><dt>Condición reportada</dt><dd>Vacante según la fuente; <?= $evaluation['estado_e']==='E1'?'respaldo del cliente':'no confirmada por el cliente' ?>.</dd></div><?php endif; ?>
+                        <?php if (!empty($trace['razonamiento'])): ?><div class="wide"><dt>Razonamiento revisado</dt><dd><?= preverix_html($trace['razonamiento']) ?><br>Bases: <?= preverix_html($trace['bases']) ?></dd></div><?php endif; ?>
                     <?php else: ?><div class="wide"><dt>Conflictos</dt><dd><?= preverix_html($evaluation['conflictos']) ?></dd></div><?php endif; ?>
                 <?php endif; ?>
                 </dl>

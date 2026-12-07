@@ -61,6 +61,12 @@ check($select('cargo', ['e' => 'E1', 'v' => 'V2']) === [], 'E1/V2 no mezcla eval
 check($select('cargo', ['e' => 'E6', 'v' => 'V3']) === [], 'E6/V3 no mezcla evaluaciones de un mismo cargo');
 check(!in_array('DEMO-CAR-003', array_column($select('cargo', ['e' => 'E4', 'v' => 'V2']), 'codigo_demo'), true), 'la versión histórica E4/V2 de DEMO-AFI-006 no filtra el cargo');
 check(count($select('persona', ['familia' => 'usuario_tecnico', 'nivel' => 'jefatura', 'e' => 'E4', 'v' => 'V1'])) === 1, 'clasificación de persona por el mismo cargo vinculado');
+$contracts = preverix_directory_filters(['familia' => 'contratos']);
+check($contracts['familia'] === 'contratos', 'el filtro acepta la familia contratos');
+$unclassified = ['familia' => null, 'nivel' => null, 'links' => [], 'evidence' => []];
+check(preverix_directory_matches($unclassified, preverix_directory_filters([]), 'cargo', [])
+    && !preverix_directory_matches($unclassified, $contracts, 'cargo', []),
+    'las clasificaciones desconocidas no coinciden con filtros de catálogo');
 foreach (['familia' => 'otra', 'nivel' => ['gerencia'], 'situacion' => 'sin_cargo',
     'e' => "E1' OR 1=1 --", 'v' => 'V9'] as $field => $value) {
     check(rejected(static fn () => preverix_directory_filters([$field => $value])), "rechazo PHP del filtro $field inválido");

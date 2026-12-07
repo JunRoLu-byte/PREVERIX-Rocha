@@ -8,6 +8,7 @@ const PREVERIX_DIRECTORY_FAMILIES = [
     'compras_bienes' => 'Compras de bienes',
     'materiales_almacenes' => 'Materiales y almacenes',
     'usuario_tecnico' => 'Usuario técnico',
+    'contratos' => 'Contratos',
 ];
 const PREVERIX_DIRECTORY_LEVELS = [
     'gerencia' => 'Gerencia', 'jefatura' => 'Jefatura', 'profesional' => 'Profesional',
@@ -73,14 +74,19 @@ function preverix_directory_load(PDO $pdo, string $caseId): array
         FROM cargo WHERE expediente_id = ? ORDER BY titulo_original, id');
     $people = $read('SELECT id, identificador, nombre, codigo_demo FROM persona
         WHERE expediente_id = ? ORDER BY nombre, id');
-    $links = $read('SELECT l.id, l.persona_id, l.cargo_id, l.fecha_inicio, l.fecha_fin, l.codigo_demo,
-            o.nombre_comercial AS organizacion
+    $links = $read('SELECT l.id, l.persona_id, l.cargo_id, l.unidad_organizativa_id,
+            l.fecha_inicio, l.fecha_fin, l.codigo_demo, o.nombre_comercial AS organizacion,
+            u.nombre AS unidad_organizativa
         FROM vinculo l JOIN persona p ON p.id = l.persona_id
         JOIN organizacion o ON o.id = l.organizacion_id AND o.expediente_id = p.expediente_id
         LEFT JOIN cargo c ON c.id = l.cargo_id AND c.expediente_id = p.expediente_id
-        WHERE p.expediente_id = ? AND (l.cargo_id IS NULL OR c.id IS NOT NULL)');
+        LEFT JOIN unidad_organizativa u ON u.id = l.unidad_organizativa_id
+            AND u.expediente_id = p.expediente_id AND u.organizacion_id = o.id
+        WHERE p.expediente_id = ? AND (l.cargo_id IS NULL OR c.id IS NOT NULL)
+            AND (l.unidad_organizativa_id IS NULL OR u.id IS NOT NULL)');
     $evidence = $read('SELECT a.id, a.cargo_id, a.persona_id, a.vinculo_id, a.atributo, a.naturaleza,
             a.codigo_demo, av.id AS version_id, av.numero_version, av.valor, av.fragmento,
+            av.idioma, av.traduccion_es,
             av.codigo_demo AS version_demo, ev.id AS evaluacion_id, ev.fecha_evaluacion,
             ev.estado_e, ev.vigencia_v, ev.causa, ev.codigo_demo AS evaluacion_demo
         FROM afirmacion a
@@ -90,7 +96,8 @@ function preverix_directory_load(PDO $pdo, string $caseId): array
                 WHERE newer.afirmacion_version_id = av.id AND newer.fecha_evaluacion > ev.fecha_evaluacion)
         WHERE a.expediente_id = ? AND (a.cargo_id IS NOT NULL OR a.persona_id IS NOT NULL OR a.vinculo_id IS NOT NULL)
         ORDER BY a.id');
-    $sources = $read('SELECT av.id AS version_id, f.id, f.url_o_documento, f.tipo, f.seccion,
+    $sources = $read('SELECT av.id AS version_id, f.id, f.url_o_documento, f.tipo,
+            f.clase_evidencia, f.seccion,
             f.fecha_dato, f.fecha_consulta, f.codigo_demo,
             CASE WHEN f.id = av.fuente_principal_id THEN \'principal\' ELSE af.rol END AS rol,
             af.codigo_demo AS respaldo_demo
@@ -135,7 +142,19 @@ function preverix_directory_load(PDO $pdo, string $caseId): array
         unset($record);
     }
     unset($records);
-    return ['cargos' => $cargos, 'people' => $people, 'cargoMap' => $cargoMap, 'personMap' => $personMap];
+    $context = $read('SELECT a.atributo,av.valor,av.fragmento,
+            COALESCE(u.nombre,o.nombre_comercial) AS sujeto,ev.estado_e,ev.vigencia_v,
+            f.codigo_demo AS fuente_codigo,f.url_o_documento,f.fecha_dato
+        FROM afirmacion a
+        JOIN afirmacion_version av ON av.id=a.version_activa_id AND av.afirmacion_id=a.id
+        JOIN evaluacion ev ON ev.id=(SELECT ev2.id FROM evaluacion ev2 WHERE ev2.afirmacion_version_id=av.id ORDER BY ev2.fecha_evaluacion DESC,ev2.id DESC LIMIT 1)
+        JOIN revision r ON r.id=(SELECT r2.id FROM revision r2 WHERE r2.afirmacion_version_id=av.id ORDER BY r2.id DESC LIMIT 1) AND r.decision=\'aprobado\'
+        JOIN fuente f ON f.id=av.fuente_principal_id
+        LEFT JOIN unidad_organizativa u ON u.id=a.unidad_organizativa_id
+        LEFT JOIN organizacion o ON o.id=a.organizacion_id
+        WHERE a.expediente_id=? AND (a.organizacion_id IS NOT NULL OR a.unidad_organizativa_id IS NOT NULL)
+        ORDER BY a.id DESC LIMIT 50');
+    return ['cargos' => $cargos, 'people' => $people, 'cargoMap' => $cargoMap, 'personMap' => $personMap, 'contexto' => $context];
 }
 
 function preverix_directory_matches(array $record, array $filters, string $type, array $cargoMap): bool

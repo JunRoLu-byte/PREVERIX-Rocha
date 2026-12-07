@@ -377,6 +377,12 @@ blockquote { margin: 8px 0 14px; padding-left: 12px; border-left: 2px solid var(
 .detail-attribute :target { outline: 3px solid var(--warning); outline-offset: 4px; scroll-margin-top: 1rem; }
 .detail-sources .directory-source:first-of-type { border-top: 0; }
 .review-status { padding: 14px; border: 1px solid var(--success); border-radius: 8px; background: #E8F5E980; color: var(--on-success-container); }
+.d4-status { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 20px 0; }
+.d4-details { margin-top: 24px; }
+.d4-details summary, details.panel > summary { cursor: pointer; font-weight: 600; }
+.d4-claim { padding: 20px 0; border-top: 1px solid var(--outline-variant); overflow-wrap: anywhere; }
+.d4-claim blockquote { margin: 12px 0; padding-left: 16px; border-left: 3px solid var(--outline-variant); color: var(--on-surface-variant); }
+.d4-history { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 
 @media (max-width: 1023px) {
     .workspace { padding: 24px; }

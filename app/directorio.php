@@ -208,13 +208,24 @@ preverix_page_start($environment, $operator, 'directorio', null, $caseSummary, $
                         <th scope="col">Acciones</th>
                     </tr></thead>
                     <tbody>
-        <?php foreach (PREVERIX_DIRECTORY_FAMILIES as $family => $familyLabel): ?>
-            <?php foreach (PREVERIX_DIRECTORY_LEVELS as $level => $levelLabel): ?>
-                <?php $group = array_filter($cargos, static fn (array $cargo): bool => $cargo['familia'] === $family && $cargo['nivel'] === $level); ?>
-                <?php if ($group === []) { continue; } ?>
-                <tr class="directory-group-row"><th colspan="5" scope="rowgroup"><?= preverix_html($familyLabel) ?> / <?= preverix_html($levelLabel) ?> <span class="group-count"><?= count($group) ?> registros</span></th></tr>
-                <?php foreach ($group as $record) { preverix_directory_record($record, 'cargo', $data, $environment, $case, $filters); } ?>
-            <?php endforeach; ?>
+        <?php
+        $groups = [];
+        foreach ($cargos as $cargo) {
+            $family = $cargo['familia'];
+            $level = $cargo['nivel'];
+            $key = ($family ?? '') . "\x1f" . ($level ?? '');
+            $groups[$key]['familia'] = $family;
+            $groups[$key]['nivel'] = $level;
+            $groups[$key]['records'][] = $cargo;
+        }
+        foreach ($groups as $group):
+            $familyLabel = $group['familia'] === null
+                ? 'No determinado' : PREVERIX_DIRECTORY_FAMILIES[$group['familia']];
+            $levelLabel = $group['nivel'] === null
+                ? 'No determinado' : PREVERIX_DIRECTORY_LEVELS[$group['nivel']];
+            ?>
+            <tr class="directory-group-row"><th colspan="5" scope="rowgroup"><?= preverix_html($familyLabel) ?> / <?= preverix_html($levelLabel) ?> <span class="group-count"><?= count($group['records']) ?> registros</span></th></tr>
+            <?php foreach ($group['records'] as $record) { preverix_directory_record($record, 'cargo', $data, $environment, $case, $filters); } ?>
         <?php endforeach; ?>
                     </tbody>
                 </table>
@@ -245,6 +256,11 @@ preverix_page_start($environment, $operator, 'directorio', null, $caseSummary, $
     </section>
     <?php endif; ?>
     <?php endif; ?>
+<?php endif; ?>
+<?php if (!empty($data['contexto'])): ?>
+<section class="panel"><h2>Organización y unidades</h2><p>Contexto del expediente, independiente de los filtros de cargos y personas.</p>
+<?php foreach ($data['contexto'] as $context): ?><article class="d4-claim"><strong><?= preverix_html($context['sujeto'].' · '.$context['atributo']) ?></strong><p><?= preverix_html($context['valor']) ?></p><span class="badge"><?= preverix_html($context['estado_e'].' / '.$context['vigencia_v']) ?></span><details><summary>Ver respaldo</summary><blockquote><?= preverix_html($context['fragmento']) ?></blockquote><p><?= preverix_html(($context['fuente_codigo']??'Fuente oficial').' · '.$context['url_o_documento']) ?></p><p>Fecha del dato: <?= preverix_html($context['fecha_dato']??'Sin fecha') ?></p></details></article><?php endforeach; ?>
+</section>
 <?php endif; ?>
 <?php
 preverix_page_end();
@@ -282,8 +298,8 @@ function preverix_directory_record(array $record, string $type, array $data, str
         </td>
         <td data-label="Clasificación" class="directory-classification">
             <?php if ($type === 'cargo'): ?>
-                <strong><?= preverix_html(PREVERIX_DIRECTORY_FAMILIES[$record['familia']]) ?></strong>
-                <span><?= preverix_html(PREVERIX_DIRECTORY_LEVELS[$record['nivel']]) ?></span>
+                <strong><?= preverix_html($record['familia'] === null ? 'No determinado' : PREVERIX_DIRECTORY_FAMILIES[$record['familia']]) ?></strong>
+                <span><?= preverix_html($record['nivel'] === null ? 'No determinado' : PREVERIX_DIRECTORY_LEVELS[$record['nivel']]) ?></span>
             <?php else: ?>
                 <?php
                 $classified = false;
@@ -293,7 +309,11 @@ function preverix_directory_record(array $record, string $type, array $data, str
                         $classified = true;
                         ?>
                         <p><strong><?= preverix_html($cargo['titulo_original']) ?></strong><br>
-                            <?= preverix_html(PREVERIX_DIRECTORY_FAMILIES[$cargo['familia']] . ' / ' . PREVERIX_DIRECTORY_LEVELS[$cargo['nivel']]) ?></p>
+                            <?= preverix_html(
+                                ($cargo['familia'] === null ? 'No determinado' : PREVERIX_DIRECTORY_FAMILIES[$cargo['familia']])
+                                . ' / '
+                                . ($cargo['nivel'] === null ? 'No determinado' : PREVERIX_DIRECTORY_LEVELS[$cargo['nivel']])
+                            ) ?></p>
                         <?php
                     }
                 }
@@ -314,6 +334,9 @@ function preverix_directory_record(array $record, string $type, array $data, str
                             <li>
                                 <strong><?= preverix_html($link['organizacion']) ?></strong><br>
                                 <?= preverix_html($related === null ? 'Cargo no registrado' : ($type === 'cargo' ? $related['nombre'] : $related['titulo_original'])) ?>
+                                <?php if ($link['unidad_organizativa'] !== null): ?>
+                                    <span>Unidad organizativa: <?= preverix_html($link['unidad_organizativa']) ?></span>
+                                <?php endif; ?>
                                 <span class="directory-link-dates">Inicio: <?= preverix_html($link['fecha_inicio'] ?? 'No registrado') ?> · Fin: <?= preverix_html($link['fecha_fin'] ?? 'No registrado') ?></span>
                             </li>
                         <?php endforeach; ?>
@@ -375,6 +398,9 @@ function preverix_directory_evidence(array $item): void
             </span>
         </div>
         <p class="evidence-value"><?= preverix_html($item['valor']) ?></p>
+        <?php if ($item['idioma'] !== null): ?>
+            <p>Idioma del título: <?= preverix_html($item['idioma']) ?> · Traducción: <?= preverix_html($item['traduccion_es'] ?? 'No registrada') ?></p>
+        <?php endif; ?>
         <?php foreach (['codigo_demo', 'version_demo', 'evaluacion_demo'] as $code) { preverix_demo_label($item[$code]); } ?>
         <?php if ($item['evaluacion_id'] !== null): ?>
             <p>Evaluación: <?= preverix_html($item['fecha_evaluacion']) ?> · <?= preverix_html($item['causa']) ?></p>
@@ -384,7 +410,8 @@ function preverix_directory_evidence(array $item): void
             <blockquote><?= preverix_html($item['fragmento']) ?></blockquote>
             <?php foreach ($item['sources'] as $source): ?>
                 <div class="directory-source">
-                    <p><strong><?= preverix_html(ucfirst($source['rol'])) ?></strong> · <?= preverix_html($source['tipo']) ?></p>
+                    <p><strong><?= preverix_html(ucfirst($source['rol'])) ?></strong> · <?= preverix_html($source['tipo']) ?>
+                        · Clase: <?= preverix_html($source['clase_evidencia'] ?? 'No clasificada') ?></p>
                     <p><?php if (filter_var($source['url_o_documento'], FILTER_VALIDATE_URL) !== false && in_array(strtolower((string) parse_url($source['url_o_documento'], PHP_URL_SCHEME)), ['http', 'https'], true)): ?>
                         <a href="<?= preverix_html($source['url_o_documento']) ?>" target="_blank" rel="noopener noreferrer"><?= preverix_html($source['url_o_documento']) ?></a>
                     <?php else: ?><?= preverix_html($source['url_o_documento']) ?><?php endif; ?></p>
