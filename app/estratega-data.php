@@ -541,21 +541,27 @@ function preverix_estratega_catalogo_referencias(PDO $pdo, int $caseId): array
 }
 
 /**
- * Validador en código PHP del JSON del Plan R01 (Documento 5 §4.3 y §4.4).
+ * Validador puro en código PHP del JSON del Plan R01 (Documento 5 §4.3 y §4.4; enmienda Día 6 §3)
+ * contra un catálogo de referencias en memoria, sin dependencia de PDO ni conexión a MySQL.
  * Verifica:
  *  - Estructura JSON cerrada con plan_r01 (5 a 8 pasos), vacios_que_limitan_el_plan y advertencia exacta.
  *  - Separación estricta de pertinencia (alta|media|baja) y confianza (estado E1–E7 real de las citas).
- *  - Cita obligatoria de afirmación o cargo existente en el expediente activo (sin cita se rechaza).
+ *  - Cita obligatoria de afirmación o cargo existente en el catálogo del expediente (sin cita se rechaza).
  *  - Si el respaldo es E5 o E6, es_verificacion debe ser true.
  *  - Si cita registros DEMO-*, simulado debe ser true.
  *  - Ausencia de correos, teléfonos o redes sociales.
  *
+ * @param array{
+ *   claims_by_ref?: array<string, array<string, mixed>>,
+ *   cargos_by_code?: array<string, array<string, mixed>>,
+ *   canales_by_code?: array<string, array<string, mixed>>
+ * } $catalogo
  * @return array{
  *   plan_normalizado: array<string, mixed>,
  *   pasos_resueltos: list<array<string, mixed>>
  * }
  */
-function preverix_estratega_validar_plan(PDO $pdo, string $environment, string $caseId, string $rawJson): array
+function preverix_estratega_validar_plan_con_catalogo(string $environment, string $rawJson, array $catalogo): array
 {
     preverix_environment($environment);
     $extracted = preverix_estratega_extraer_json($rawJson);
@@ -610,7 +616,16 @@ function preverix_estratega_validar_plan(PDO $pdo, string $environment, string $
         );
     }
 
-    $catalogo = preverix_estratega_catalogo_referencias($pdo, (int) $caseId);
+    $claimsByRef = isset($catalogo['claims_by_ref']) && is_array($catalogo['claims_by_ref'])
+        ? $catalogo['claims_by_ref']
+        : [];
+    $cargosByCode = isset($catalogo['cargos_by_code']) && is_array($catalogo['cargos_by_code'])
+        ? $catalogo['cargos_by_code']
+        : [];
+    $canalesByCode = isset($catalogo['canales_by_code']) && is_array($catalogo['canales_by_code'])
+        ? $catalogo['canales_by_code']
+        : [];
+
     $allowedStepKeys = [
         'paso', 'accion', 'cargo_o_canal', 'pertinencia',
         'confianza', 'afirmaciones_citadas', 'es_verificacion', 'simulado',
@@ -685,19 +700,21 @@ function preverix_estratega_validar_plan(PDO $pdo, string $environment, string $
         $canalIdResuelto = null;
 
         // Si cargo_o_canal menciona un código de cargo o canal registrado, resolver su ID.
-        foreach ($catalogo['cargos_by_code'] as $cgCode => $cgInfo) {
-            if ($cargoOCanal === $cgCode || str_contains($cargoOCanal, $cgCode)) {
-                $cargoIdResuelto = $cgInfo['id'];
-                if ($cgInfo['simulado']) {
+        foreach ($cargosByCode as $cgCode => $cgInfo) {
+            $cgCodeStr = (string) $cgCode;
+            if ($cargoOCanal === $cgCodeStr || str_contains($cargoOCanal, $cgCodeStr)) {
+                $cargoIdResuelto = $cgInfo['id'] ?? null;
+                if (!empty($cgInfo['simulado']) || str_starts_with($cgCodeStr, 'DEMO-')) {
                     $haySimuladoEnCitas = true;
                 }
                 break;
             }
         }
-        foreach ($catalogo['canales_by_code'] as $cnCode => $cnInfo) {
-            if ($cargoOCanal === $cnCode || str_contains($cargoOCanal, $cnCode)) {
-                $canalIdResuelto = $cnInfo['id'];
-                if ($cnInfo['simulado']) {
+        foreach ($canalesByCode as $cnCode => $cnInfo) {
+            $cnCodeStr = (string) $cnCode;
+            if ($cargoOCanal === $cnCodeStr || str_contains($cargoOCanal, $cnCodeStr)) {
+                $canalIdResuelto = $cnInfo['id'] ?? null;
+                if (!empty($cnInfo['simulado']) || str_starts_with($cnCodeStr, 'DEMO-')) {
                     $haySimuladoEnCitas = true;
                 }
                 break;
@@ -709,33 +726,35 @@ function preverix_estratega_validar_plan(PDO $pdo, string $environment, string $
                 throw new InvalidArgumentException("SIN_CITA: código vacío en «afirmaciones_citadas» del paso {$expectedPaso}.");
             }
             $cita = trim($rawCita);
-            if (isset($catalogo['claims_by_ref'][$cita])) {
-                $claimInfo = $catalogo['claims_by_ref'][$cita];
+            if (isset($claimsByRef[$cita]) && is_array($claimsByRef[$cita])) {
+                $claimInfo = $claimsByRef[$cita];
                 $citasLimpias[] = $cita;
-                $respaldosPaso[$claimInfo['afirmacion_version_id']] = $claimInfo;
-                $estadosRealesCita[] = $claimInfo['estado_e'];
-                if ($claimInfo['simulado'] || str_starts_with($cita, 'DEMO-')) {
+                $versionKey = (string) ($claimInfo['afirmacion_version_id'] ?? $cita);
+                $respaldosPaso[$versionKey] = $claimInfo;
+                $estadosRealesCita[] = (string) $claimInfo['estado_e'];
+                if (!empty($claimInfo['simulado']) || str_starts_with($cita, 'DEMO-')) {
                     $haySimuladoEnCitas = true;
                 }
-                if ($cargoIdResuelto === null && $claimInfo['cargo_id'] !== null) {
+                if ($cargoIdResuelto === null && ($claimInfo['cargo_id'] ?? null) !== null) {
                     $cargoIdResuelto = $claimInfo['cargo_id'];
                 }
-                if ($canalIdResuelto === null && $claimInfo['canal_id'] !== null) {
+                if ($canalIdResuelto === null && ($claimInfo['canal_id'] ?? null) !== null) {
                     $canalIdResuelto = $claimInfo['canal_id'];
                 }
-            } elseif (isset($catalogo['cargos_by_code'][$cita]) && $catalogo['cargos_by_code'][$cita]['claims'] !== []) {
-                $cgInfo = $catalogo['cargos_by_code'][$cita];
+            } elseif (isset($cargosByCode[$cita]) && is_array($cargosByCode[$cita]) && !empty($cargosByCode[$cita]['claims'])) {
+                $cgInfo = $cargosByCode[$cita];
                 $citasLimpias[] = $cita;
-                if ($cgInfo['simulado'] || str_starts_with($cita, 'DEMO-')) {
+                if (!empty($cgInfo['simulado']) || str_starts_with($cita, 'DEMO-')) {
                     $haySimuladoEnCitas = true;
                 }
                 if ($cargoIdResuelto === null) {
-                    $cargoIdResuelto = $cgInfo['id'];
+                    $cargoIdResuelto = $cgInfo['id'] ?? null;
                 }
-                foreach ($cgInfo['claims'] as $claimInfo) {
-                    $respaldosPaso[$claimInfo['afirmacion_version_id']] = $claimInfo;
-                    $estadosRealesCita[] = $claimInfo['estado_e'];
-                    if ($claimInfo['simulado']) {
+                foreach ($cgInfo['claims'] as $idxClaim => $claimInfo) {
+                    $versionKey = (string) ($claimInfo['afirmacion_version_id'] ?? ($cita . '#' . $idxClaim));
+                    $respaldosPaso[$versionKey] = $claimInfo;
+                    $estadosRealesCita[] = (string) $claimInfo['estado_e'];
+                    if (!empty($claimInfo['simulado'])) {
                         $haySimuladoEnCitas = true;
                     }
                 }
@@ -797,6 +816,23 @@ function preverix_estratega_validar_plan(PDO $pdo, string $environment, string $
         ],
         'pasos_resueltos' => $pasosResueltos,
     ];
+}
+
+/**
+ * Validador en código PHP del JSON del Plan R01 conectado a MySQL (Documento 5 §4.3 y §4.4).
+ * Consulta el catálogo vigente del expediente en base de datos y delega la validación pura
+ * en preverix_estratega_validar_plan_con_catalogo().
+ *
+ * @return array{
+ *   plan_normalizado: array<string, mixed>,
+ *   pasos_resueltos: list<array<string, mixed>>
+ * }
+ */
+function preverix_estratega_validar_plan(PDO $pdo, string $environment, string $caseId, string $rawJson): array
+{
+    preverix_environment($environment);
+    $catalogo = preverix_estratega_catalogo_referencias($pdo, (int) $caseId);
+    return preverix_estratega_validar_plan_con_catalogo($environment, $rawJson, $catalogo);
 }
 
 /**

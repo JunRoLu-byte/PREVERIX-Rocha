@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+@ini_set('display_errors', '0');
 require_once __DIR__ . '/extraer-data.php';
 $environment=null;$operator=null;$case=null;$pdo=null;$error='';$notice='';$preview=null;
 $sources=[];$ingests=[];$proposals=[];$discards=[];$selectedIngest=null;$selectedProviders=[];$result=[];$budget=0;
@@ -41,7 +42,7 @@ try {
             $notice='Vista previa sin llamadas IA ni escrituras de afirmaciones.';
         } else {throw new InvalidArgumentException('Acción desconocida.');}
     } elseif ($environment==='demo' && isset($_GET['ejemplo']) && is_string($_GET['ejemplo']) && in_array($_GET['ejemplo'],['A','B','C'],true)) {
-        $key=$_GET['ejemplo'];$text=trim(file_get_contents(dirname(__DIR__).'/tests/fuentes/texto_'.$key.'.txt'));
+        $key=$_GET['ejemplo'];$examplePath=dirname(__DIR__).'/tests/fuentes/texto_'.$key.'.txt';$text=is_file($examplePath)?trim((string)@file_get_contents($examplePath)):'';
         foreach ($sources as $source) {if ($source['codigo_demo']==='DEMO-F-'.$key) {$sourceId=(string)$source['id'];}}
     }
     $ingests=preverix_d4_query($pdo,'SELECT id,prompt_version,proveedor,modelo,resultado,cantidad_afirmaciones,fecha_ingesta FROM ingesta WHERE expediente_id=? ORDER BY id DESC LIMIT 20',[$case['id']])->fetchAll();
@@ -62,7 +63,7 @@ catch (PreverixLlmException $e) {http_response_code(502);$error=$e->getMessage()
 catch (Throwable $e) {http_response_code(503);$error='No fue posible completar la operación. Compruebe MySQL, la migración D4 y los permisos configurados.';error_log('PREVERIX D4: '.get_class($e));}
 $prompts=array_map('basename',glob(dirname(__DIR__).'/prompts/extractor_v*.md')?:[]);natsort($prompts);$prompts=array_values($prompts);
 if ($selectedPrompt==='' && $prompts!==[]) {$selectedPrompt=$prompts[count($prompts)-1];}
-$settings=preverix_llm_settings();
+try {$settings=preverix_llm_settings();} catch (Throwable $e) {$settings=[];}
 $providerOrder=preverix_llm_provider_order($settings);
 $groqConfigured=($providerOrder[0]??null)==='groq';
 $geminiConfigured=in_array('gemini',$providerOrder,true);
@@ -140,7 +141,7 @@ foreach ($sources as $srcRow) {$sourceCache[(string)$srcRow['id']]=$srcRow;}
 $totalPending=0;
 foreach ($proposals as &$proposalRef) {
     $fid=(string)$proposalRef['fuente_id'];
-    if (!isset($sourceCache[$fid])) {$sourceCache[$fid]=preverix_d4_source($pdo,(string)$case['id'],$fid);}
+    if (!isset($sourceCache[$fid])) {try {$sourceCache[$fid]=preverix_d4_source($pdo,(string)$case['id'],$fid);} catch (Throwable $e) {$sourceCache[$fid]=['id'=>$fid,'clase_evidencia'=>'tercero','fecha_dato'=>null];}}
     $claimDecoded=json_decode($proposalRef['propuesta_json'],true);
     $proposalRef['evaluacion']=preverix_vr4_evidencia_vigencia($claimDecoded,$sourceCache[$fid],$result['texto_fuente']??$claimDecoded['texto_literal']);
     if ($proposalRef['decision']==='propuesto') {$totalPending++;}

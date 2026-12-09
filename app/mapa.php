@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+@ini_set('display_errors', '0');
+
 require_once __DIR__ . '/auditor-data.php';
 
 $environment = null;
@@ -55,6 +57,12 @@ try {
     $case = null;
     $auditoria = null;
     $errors[] = 'MySQL no está disponible para ejecutar el auditor de vacíos. Verifique el servidor y la configuración del entorno.';
+} catch (Throwable $exception) {
+    http_response_code(503);
+    $case = null;
+    $auditoria = null;
+    error_log('PREVERIX auditor: ' . get_class($exception));
+    $errors[] = 'No fue posible completar la operación. Verifique el servidor y la configuración del entorno.';
 }
 
 $envSafe = $environment ?? 'demo';

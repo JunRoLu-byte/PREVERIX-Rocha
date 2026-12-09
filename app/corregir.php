@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+@ini_set('display_errors', '0');
+
 require_once __DIR__ . '/expediente.php';
 
 $environment = null;
@@ -27,7 +29,7 @@ if ($environment !== null && !preverix_start_session()) {
 } elseif ($environment !== null) {
     try {
         $config = preverix_operator_config();
-    } catch (RuntimeException $exception) {
+    } catch (Throwable $exception) {
         $config = [];
     }
     $operatorConfigured = $config !== [];
@@ -89,6 +91,10 @@ if ($environment !== null && !preverix_start_session()) {
         } catch (RuntimeException $exception) {
             http_response_code(503);
             $errors[] = 'MySQL no está disponible para completar la operación. Verifique el servidor y la configuración del entorno.';
+        } catch (Throwable $exception) {
+            http_response_code(503);
+            error_log('PREVERIX: ' . get_class($exception));
+            $errors[] = 'No fue posible completar la operación. Verifique el servidor y la configuración del entorno.';
         }
 
         if ($form === null && $databaseReady) {

@@ -30,9 +30,10 @@ function preverix_start_session(): bool
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: no-referrer');
 
-    $https = in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['on', '1'], true);
+    $https = in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     $loopback = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
-        && preg_match('/\A(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?\z/i', $_SERVER['HTTP_HOST'] ?? '');
+        && preg_match('/\A(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?\z/i', (string) ($_SERVER['HTTP_HOST'] ?? '')) === 1;
     if (!$https && !$loopback) {
         return false;
     }

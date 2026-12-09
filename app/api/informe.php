@@ -413,13 +413,10 @@ function preverix_api_informe_dispatch(): never
         preverix_api_informe_json_response(405, ['error' => 'Método no permitido. Use POST.']);
     }
 
-    $https = in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['on', '1'], true);
-    $isLoopbackAddr = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-    $loopback = $isLoopbackAddr
-        && (
-            preg_match('/\A(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?\z/i', $_SERVER['HTTP_HOST'] ?? '') === 1
-            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
-        );
+    $https = in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $loopback = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
+        && preg_match('/\A(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?\z/i', (string) ($_SERVER['HTTP_HOST'] ?? '')) === 1;
     if (!$https && !$loopback) {
         preverix_api_informe_json_response(403, ['error' => 'La API requiere HTTPS fuera del servidor local.']);
     }
