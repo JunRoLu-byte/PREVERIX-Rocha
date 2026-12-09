@@ -1,0 +1,201 @@
+{
+  "name": "PREVERIX D5 · Auditoria de Vacios",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "d5a00001-0000-4000-8000-000000000001",
+      "name": "1. Disparador Manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8000/api/auditoria.php?entorno=demo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "d5a00002-0000-4000-8000-000000000002",
+      "name": "2. GET Auditoria PREVERIX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "preverix-n8n-bearer",
+          "name": "PREVERIX Bearer Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ Array.isArray($json.vacios) ? $json.vacios.length : 0 }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "d5a00003-0000-4000-8000-000000000003",
+      "name": "3. IF Hay Vacios",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [{ text: 'Eres el redactor técnico de resúmenes de auditoría de PREVERIX. Recibes ÚNICAMENTE el JSON determinista del auditor de vacíos. Redacta un resumen en TEXTO PLANO PURO de exactamente 5 líneas (separadas por un salto de línea) y máximo 700 caracteres en total. Reglas estrictas: 1) Usa exclusivamente los datos presentes en el JSON recibido; prohibido inventar cargos, personas, correos, teléfonos, redes sociales o solicitudes de cotización. 2) Si simulado es true, indica que corresponde al entorno DEMO simulado. 3) Resume cuántos vacíos se detectaron, las celdas afectadas con su estado y prioridad, y las tareas correctivas principales. 4) Prohibido usar etiquetas HTML, XML, bloques de código o declarar cobertura total.' }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify({ entorno: $json.entorno, expediente: $json.expediente, simulado: $json.simulado, generado_en: $json.generado_en, resumen_conteos: $json.resumen_conteos, celdas: $json.celdas, vacios: $json.vacios, frase_cierre: $json.frase_cierre, limitaciones: $json.limitaciones }) }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: 'text/plain' } }) }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "id": "d5a00004-0000-4000-8000-000000000004",
+      "name": "4. Gemini Resumen Vacios",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "preverix-gemini-api-key",
+          "name": "Gemini API Key (x-goog-api-key)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/informe.php?entorno=demo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify((() => { const audit = $('2. GET Auditoria PREVERIX').first().json; const totalVacios = Array.isArray(audit.vacios) ? audit.vacios.length : 0; let resumen = ''; if (Array.isArray($json.candidates)) { const parts = ($json.candidates[0] && $json.candidates[0].content && Array.isArray($json.candidates[0].content.parts)) ? $json.candidates[0].content.parts : []; resumen = parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('').replace(/<[^>]*>/g, '').trim(); } else { resumen = String(audit.frase_cierre || 'Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos').trim(); } if (resumen.length > 1000) { resumen = resumen.slice(0, 997).trimEnd() + '...'; } return { entorno: audit.entorno || 'demo', expediente: audit.expediente, origen: 'n8n', vacios_detectados: totalVacios, resumen: resumen }; })()) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "d5a00005-0000-4000-8000-000000000005",
+      "name": "5. POST Informe PREVERIX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        300
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "preverix-n8n-bearer",
+          "name": "PREVERIX Bearer Token"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "1. Disparador Manual": {
+      "main": [
+        [
+          {
+            "node": "2. GET Auditoria PREVERIX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. GET Auditoria PREVERIX": {
+      "main": [
+        [
+          {
+            "node": "3. IF Hay Vacios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. IF Hay Vacios": {
+      "main": [
+        [
+          {
+            "node": "4. Gemini Resumen Vacios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "5. POST Informe PREVERIX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Gemini Resumen Vacios": {
+      "main": [
+        [
+          {
+            "node": "5. POST Informe PREVERIX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

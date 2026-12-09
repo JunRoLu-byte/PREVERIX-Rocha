@@ -12,15 +12,17 @@ Las propuestas válidas quedan pendientes de revisión. «Aceptar e incorporar»
 
 El servidor MCP se instala y conecta siguiendo [mcp/README.md](mcp/README.md); su configuración para Antigravity está en [.mcp.json](.mcp.json) y para VS Code en `.vscode/mcp.json`. Usa una cuenta propia con `SELECT` sobre tres vistas (`v_preverix_mcp_cargos`, `v_preverix_mcp_unidades` y `v_preverix_mcp_afirmaciones`), distinta de PHP. [scripts/d4-activar-mcp.php](scripts/d4-activar-mcp.php) prepara las vistas/cuenta local con el perfil administrativo existente y guarda el secreto solo en `.env`; no usarlo para migrar D3.
 
-### API de auditoría para n8n
+### API de auditoría e informes para n8n
 
-`GET /api/auditoria.php` ejecuta el auditor determinista en DEMO y devuelve las nueve celdas, sus conteos, los vacíos con motivo y tarea correctiva, y `frase_cierre` cuando no hay vacíos. `?entorno=real` selecciona la base real; se aceptan únicamente `demo` y `real`. La conexión es de solo lectura y la respuesta omite afirmaciones y datos personales detallados.
+`GET /api/auditoria.php` ejecuta el auditor determinista en DEMO y devuelve las nueve celdas (`M1`–`M9`), sus conteos, los vacíos con motivo y tarea correctiva, y `frase_cierre` cuando no hay vacíos. `?entorno=real` selecciona la base real; se aceptan únicamente `demo` y `real`. La conexión es de solo lectura y la respuesta omite afirmaciones y datos personales detallados.
 
-Configura un token aleatorio en `PREVERIX_N8N_TOKEN` dentro del `.env` local (genera uno con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`; no lo guardes en Git ni en el flujo n8n). Envía la cabecera `Authorization: Bearer <token>`. Sin token configurado la API responde `503`; una cabecera ausente o inválida responde `401`. La variable vacía de [.env.example](.env.example) es solo una plantilla. Por HTTP solo acepta conexiones loopback; para n8n remoto usa HTTPS.
+`POST /api/informe.php` recibe el resumen generado por n8n, valida y sanitiza el texto plano (`≤ 1000` caracteres, sin HTML, código embebido, correos ni redes sociales) y lo guarda como dato en la tabla `informe` con marca de tiempo actual (`PREVERIX_N8N_TOKEN` obligatorio). El flujo exportado de 5 nodos sin credenciales está en [n8n/flujo_auditoria.json](n8n/flujo_auditoria.json).
 
-Las comprobaciones rápidas y las pruebas académicas aún pendientes se distinguen en [pruebas-dia4.md](docs/pruebas-dia4.md). El prompt del equipo (`prompts/extractor_v3.md`) y la configuración Groq/Gemini son necesarios para demostrar extracción IA real; no están sustituidos por respuestas simuladas.
+Configura un token aleatorio en `PREVERIX_N8N_TOKEN` dentro del `.env` local (genera uno con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`; no lo guardes en Git ni en el flujo n8n). Envía la cabecera `Authorization: Bearer <token>`. Sin token configurado la API responde `503`; una cabecera ausente o inválida responde `401`. La variable vacía de [.env.example](.env.example) es solo una plantilla. Por HTTP solo acepta conexiones loopback; para n8n remoto usa HTTPS (p. ej. túnel temporal con ngrok).
 
-**Estado del proyecto.** P1–P5 y el servidor MCP están implementados: ficha, directorio, detalle, registro/corrección de afirmaciones, extracción asistida con IA y consulta MCP de solo lectura en DEMO. P4 conserva el historial y controla reenvíos y conflictos; P5 incorpora propuestas verificadas con aprobación humana previa. Para levantar toda la aplicación desde cero (núcleo P1–P4, migraciones P5 y servidor MCP), sigue [Instalación reproducible](#instalación-reproducible). Si ya tienes una instalación con datos, aplica únicamente las migraciones y permisos descritos en [P4](#p4--registrar-o-corregir-afirmaciones) y [Paso 3b](#3b-migrar-d4-y-conceder-permisos-de-p5-y-mcp).
+Las comprobaciones rápidas y las pruebas académicas aún pendientes se distinguen en [pruebas-dia4.md](docs/pruebas-dia4.md) y [pruebas-dia5.md](docs/pruebas-dia5.md). El prompt del equipo (`prompts/extractor_v3.md` para extracción y `prompts/estratega_v1.md` para el Agente Estratega R01) y la configuración Groq/Gemini son necesarios para demostrar las corridas IA reales.
+
+**Estado del proyecto.** P1–P5, el **Auditor de vacíos y Mapa 3×3** (`app/mapa.php`), el **Agente Estratega R01 — Ruta A** (`app/agente.php`), el **Reporte R01 imprimible** (`app/reporte.php`), los **endpoints y flujo n8n** (`app/api/auditoria.php`, `app/api/informe.php`, `n8n/flujo_auditoria.json`) y el servidor **MCP de 4 herramientas** (`mcp/servidor.py`) están implementados. P4 conserva el historial y controla reenvíos y conflictos; P5 incorpora propuestas verificadas con aprobación humana previa; el Agente Estratega R01 opera estrictamente en solo lectura y requiere confirmación humana («Aceptar plan») para persistir acciones `plan_c6` en estado `pendiente`. Para levantar toda la aplicación desde cero, sigue [Instalación reproducible](#instalación-reproducible). Si ya tienes una instalación con datos, aplica las migraciones y permisos descritos en [P4](#p4--registrar-o-corregir-afirmaciones), [Paso 3b](#3b-migrar-d4-y-conceder-permisos-de-p5-y-mcp) y [Paso 3c](#3c-migrar-d5-y-conceder-permisos-del-auditor-estratega-y-n8n).
 
 El plan contiene **57 tareas en 24 oleadas**, con implementación y verificación previstas para **107 criterios y 8 invariantes**. El progreso verificado y los casos que necesitan aclaración están en el [plan de tareas](.kiro/specs/preverix-pmv/tasks.md) y el [cierre de la revisión documental](.kiro/specs/preverix-pmv/tasks.md#cierre-de-la-revisión-documental).
 
@@ -173,6 +175,21 @@ EXIT;
 > [!IMPORTANT]
 > [dia4-permisos.sql](database/dia4-permisos.sql) ejecuta `CREATE USER IF NOT EXISTS 'preverix_mcp_demo'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;` y muestra la contraseña generada **una sola vez**. Cópiala en ese momento para guardarla en `.env` (paso 4). Si prefieres definirla manualmente o ya tienes una base D3 migrada, puedes usar [dia4-permisos-pmv.sql](database/dia4-permisos-pmv.sql) para PHP y crear `preverix_mcp_demo` con `SELECT` únicamente sobre `v_preverix_mcp_cargos`, `v_preverix_mcp_unidades` y `v_preverix_mcp_afirmaciones`. No importes `schema.sql` ni `seed.sql` otra vez sobre una base con datos.
 
+### 3c. Migrar D5 y conceder permisos del Auditor, Estratega y n8n
+
+En la misma sesión administradora, aplica [database/migrations/dia5_001.sql](database/migrations/dia5_001.sql) en `preverix_demo` y `preverix_real` (habilita `origen = 'plan_c6'` en `accion`, crea las tablas `plan_sugerido` e `informe`, y publica las vistas MCP `v_preverix_mcp_expediente` y `v_preverix_mcp_celdas`) y concede los permisos de [database/dia5-permisos.sql](database/dia5-permisos.sql):
+
+```sql
+USE preverix_demo;
+SOURCE database/migrations/dia5_001.sql;
+
+USE preverix_real;
+SOURCE database/migrations/dia5_001.sql;
+
+SOURCE database/dia5-permisos.sql;
+EXIT;
+```
+
 ### 4. Configurar la base y el operador en `.env`
 
 De vuelta en PowerShell, genera el hash de la contraseña que usarás para entrar a PREVERIX. Ejecuta el comando, escribe la contraseña y pulsa Enter:
@@ -233,6 +250,10 @@ php tests/detalle.php
 php tests/verificador.php
 php tests/llm.php
 php tests/pmv-d4.php
+php tests/auditor.php
+php tests/estratega.php
+php tests/api-auditoria.php
+php tests/api-informe.php
 mcp/.venv/Scripts/python.exe tests/mcp_smoke.py
 ```
 
@@ -325,9 +346,19 @@ Con la sesión de operador iniciada, abre «Extraer afirmaciones» en la navegac
 
 ## Servidor MCP PREVERIX
 
-El servidor MCP ([mcp/servidor.py](mcp/servidor.py)) expone acceso Python `stdio` de solo lectura sobre `preverix_demo`, utilizando una cuenta MySQL dedicada (`preverix_mcp_demo`) con `SELECT` únicamente sobre tres vistas (`v_preverix_mcp_cargos`, `v_preverix_mcp_unidades` y `v_preverix_mcp_afirmaciones`) y transacciones de lectura.
+El servidor MCP ([mcp/servidor.py](mcp/servidor.py)) expone acceso Python `stdio` de solo lectura sobre `preverix_demo`, utilizando una cuenta MySQL dedicada (`preverix_mcp_demo`) con `SELECT` únicamente sobre vistas MCP (`v_preverix_mcp_cargos`, `v_preverix_mcp_unidades`, `v_preverix_mcp_afirmaciones`, `v_preverix_mcp_expediente` y `v_preverix_mcp_celdas`) y transacciones `READ ONLY`.
 
 - **`buscar_cargos(familia, nivel, solo_sin_titular)`:** devuelve hasta 100 cargos DEMO filtrables por `familia` (`compras_bienes`, `materiales_almacenes`, `usuario_tecnico`, `contratos`), `nivel` (`gerencia`, `jefatura`, `profesional`) o `solo_sin_titular`.
 - **`ver_afirmaciones(codigo)`:** devuelve hasta 100 afirmaciones activas aprobadas para un código `DEMO-` de cargo o persona, incluyendo `estado_e`, `vigencia_v`, fuente, fechas y `evaluacion_causa`.
+- **`ver_vacios()`:** evalúa las 9 celdas (`M1`–`M9`) con los 5 estados deterministas del Documento 5 (§3), lista vacíos con motivo y tarea correctiva, y devuelve `frase_cierre` cuando no hay vacíos.
+- **`ver_expediente()`:** devuelve la ficha del expediente DEMO activo y las acciones/hitos R01 registrados con su estado.
 
 El detalle de configuración y las pruebas académicas E1–E5 se encuentran en [mcp/README.md](mcp/README.md) y [docs/pruebas-dia4.md](docs/pruebas-dia4.md).
+
+## Día 5 · Auditor, Agente Estratega R01, Reporte y n8n
+
+- **Auditor determinista y Mapa 3×3 ([app/auditor-data.php](app/auditor-data.php), [app/mapa.php](app/mapa.php)):** calcula sin IA los 5 estados del Documento 5 (§3: `No aplica`, `Sin evidencia`, `Solo sugerida`, `Evidencia parcial`, `Con evidencia del cliente`), genera motivo y tarea correctiva (con consultas de la sección F de [docs/D0.md](docs/D0.md)), incluye la simulación de cobertura en memoria solo para DEMO (Prueba A2) con la frase textual de cierre obligatoria y muestra los últimos informes guardados por n8n.
+- **Agente Estratega R01 — Ruta A ([app/agente.php](app/agente.php), [app/estratega-data.php](app/estratega-data.php), [prompts/estratega_v1.md](prompts/estratega_v1.md)):** el agente dentro de PHP consulta únicamente las 4 herramientas de solo lectura (`buscar_cargos`, `ver_afirmaciones`, `ver_vacios`, `ver_expediente`). Al solicitar el Plan R01, el validador en código (`preverix_estratega_validar_plan`) exige 5 a 8 pasos, citas reales en BD, separación entre `pertinencia` y `confianza`, tareas de verificación para `E5`/`E6`, canal oficial único, rotulado `simulado` y la advertencia obligatoria. La persistencia en `accion` (`origen = 'plan_c6'`, estado `pendiente`) ocurre únicamente tras la confirmación humana («Aceptar plan»).
+- **Reporte R01 imprimible ([app/reporte.php](app/reporte.php)):** reúne en una vista de solo lectura la ficha del expediente, el mapa 3×3, los vacíos detectados, el Plan R01 aceptado y la advertencia obligatoria, exportable a PDF desde el navegador (ejemplo en [docs/Reporte R01 _ PREVERIX.pdf](docs/Reporte%20R01%20_%20PREVERIX.pdf)).
+- **Orquestación n8n ([n8n/flujo_auditoria.json](n8n/flujo_auditoria.json)):** flujo de 5 nodos (`1. Disparador Manual` → `2. GET Auditoria PREVERIX` → `3. IF Hay Vacios` → `4. Gemini Resumen Vacios` → `5. POST Informe PREVERIX`) ejecutado localmente contra `127.0.0.1:8000` (o ngrok como fallback temporal), sin credenciales en el JSON exportado.
+- **Bitácora y pruebas Día 5:** decisiones y trazabilidad en [docs/bitacora-dia5.md](docs/bitacora-dia5.md); línea base automatizada (`11/11` auditor, `33/33` estratega, `9/9` API auditoría, `54/54` API informe y flujo n8n) y plantilla de registro A1–A5 en [docs/pruebas-dia5.md](docs/pruebas-dia5.md).

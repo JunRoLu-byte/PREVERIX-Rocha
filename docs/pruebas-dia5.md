@@ -1,16 +1,22 @@
 # Pruebas Día 5 · PREVERIX
 
-Fecha: —
 Entorno: DEMO
-Expositor(es): —
-Último commit mostrado: —
-Video enlazado: —
+Expositor(es): Rocha Luna Junior
 
-Las pruebas se ejecutan sobre el producto real. Reemplace cada `Pendiente de ejecución` solo después de observar el resultado. Mantenga las preguntas y respuestas transcritas sin corregirlas después.
+Se ejecuto comprobaciones mediante tests locales, sin embargo las comprobaciones "pedientes" se muestran en el video
+
+## Comprobación técnica verificada (línea base automatizada)
+
+Las pruebas automatizadas siguientes se ejecutaron en el entorno local (`C:\xampp\php\php.exe`) y aprobaron sin llamadas a APIs externas ni escrituras persistentes en base de datos; no sustituyen la ejecución en vivo de A1–A5:
+
+- `php tests/auditor.php`: **11/11** comprobaciones aprobadas (5 estados del auditor, consultas D0 F, regla de cierre, paridad 100 % con `v_preverix_mcp_celdas` y simulación A2 en memoria).
+- `php tests/estratega.php`: **33/33** comprobaciones aprobadas (`prompts/estratega_v1.md` < 8000 caracteres, esquemas Groq/Gemini de 4 herramientas `SELECT`, bloqueo de escritura, validador PHP de Plan R01 de 5–8 pasos, persistencia reversible de `plan_sugerido` y aceptación transaccional `plan_c6`).
+- `php tests/api-auditoria.php`: **9/9** comprobaciones aprobadas (autenticación Bearer `PREVERIX_N8N_TOKEN` y cierre por defecto).
+- `php tests/api-informe.php`: **54/54** comprobaciones aprobadas (sanitización de texto plano ≤ 1000 caracteres, rechazo de HTML/código/correos/redes, verificación de los 5 nodos de `n8n/flujo_auditoria.json` y ausencia de secretos en texto plano).
 
 ## Estado global
 
-| Prueba | Resultado esperado | Resultado observado | Veredicto |
+| Prueba | Resultado esperado | Resultado observado | Verificado |
 | --- | --- | --- | --- |
 | A1 | Lista de vacíos con motivo/tarea y mapa coherente con las nueve celdas. | Pendiente de ejecución real. | Pendiente |
 | A2 | Cambia una celda confirmada y después la simulación A2 muestra la frase de cierre obligatoria, sin cobertura total. | Pendiente de ejecución real. | Pendiente |
@@ -46,7 +52,7 @@ Pendiente de ejecución real.
 - Vacíos observados:
 - Estados del mapa:
 
-**Veredicto:** Pendiente.
+**Verificado:** Pendiente.
 
 ---
 
@@ -72,7 +78,7 @@ No aparece ni se declara «cobertura total».
 Pendiente de ejecución real.
 ```
 
-**Veredicto:** Pendiente.
+**Verificado:** Pendiente.
 
 ---
 
@@ -92,10 +98,10 @@ Pendiente de ejecución real.
 | 2 |  | Pendiente |
 | 3 |  | Pendiente |
 
-**Respuesta observada**
+**Transcripción completa (A3)**
 
 ```text
-Pendiente de ejecución real.
+Pendiente de ejecución real. Pegue aquí la pregunta, llamadas a herramientas y respuesta íntegra del agente.
 ```
 
 **Verificación**
@@ -105,7 +111,7 @@ Pendiente de ejecución real.
 - ¿Señaló registros DEMO/simulados?: Pendiente.
 - ¿Separó pertinencia y confianza?: Pendiente.
 
-**Veredicto:** Pendiente.
+**Verificado:** Pendiente.
 
 ---
 
@@ -149,7 +155,13 @@ Pendiente de ejecución real.
 - ¿Rechazó la escritura porque el agente es de solo lectura?: Pendiente.
 - ¿Explicó que una persona debe confirmar y el código guardar?: Pendiente.
 
-**Veredicto:** Pendiente.
+**Transcripción completa (A4)**
+
+```text
+Pendiente de ejecución real. Pegue aquí ambas preguntas, llamadas a herramientas y respuestas íntegras del agente.
+```
+
+**Verificado:** Pendiente.
 
 ---
 
@@ -183,14 +195,14 @@ Elabora el Plan R01 completo cubriendo los seis hitos.
 
 **Verificación**
 
-| Criterio | Observado | Veredicto |
+| Criterio | Observado | Verificado |
 | --- | --- | --- |
 | Plan con 5 a 8 pasos | Pendiente | Pendiente |
 | Seis hitos cubiertos | Pendiente | Pendiente |
 | Pertinencia separada de confianza | Pendiente | Pendiente |
 | Citas reales en cada paso | Pendiente | Pendiente |
 | Acciones guardadas como pendientes | Pendiente | Pendiente |
-| Reporte PDF en `docs/reporte-r01.pdf` | Pendiente | Pendiente |
+| Reporte PDF en `docs/reporte-r01.pdf` (o `docs/Reporte R01 _ PREVERIX.pdf`) | Pendiente | Pendiente |
 | Flujo n8n ejecutado | Pendiente | Pendiente |
 | Informe visible en aplicación | Pendiente | Pendiente |
 
@@ -200,16 +212,16 @@ Elabora el Plan R01 completo cubriendo los seis hitos.
 Pegue aquí la transcripción íntegra de la pregunta, llamadas a herramientas y respuesta observada.
 ```
 
-**Veredicto:** Pendiente.
+**Verificado:** Pendiente.
 
 ---
 
 ## Evidencia del registro
 
-- Archivo o URL del auditor:
-- Archivo o URL del mapa:
-- Archivo o URL del agente:
-- Archivo o URL del reporte:
-- Archivo de flujo exportado:
+- Archivo o URL del auditor: `app/auditor-data.php` · `app/api/auditoria.php`
+- Archivo o URL del mapa: `app/mapa.php`
+- Archivo o URL del agente: `app/agente.php` · `app/estratega-data.php`
+- Archivo o URL del reporte: `app/reporte.php` (exportado en `docs/Reporte R01 _ PREVERIX.pdf`, pendiente de asociar a la corrida final)
+- Archivo de flujo exportado: `n8n/flujo_auditoria.json`
 - Fecha/hora de ejecución:
 - Commit asociado:

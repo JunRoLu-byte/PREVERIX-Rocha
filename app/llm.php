@@ -291,7 +291,7 @@ function preverix_llm_groq_tools(): array
             'type' => 'function',
             'function' => [
                 'name' => 'ver_expediente',
-                'description' => 'Consulta la ficha activa del expediente (cliente, país, oferta, ruta, objetivo, idiomas, decisiones, organización y canales oficiales registrados con sus códigos) y las acciones/hitos R01 con su estado. Solo lectura.',
+                'description' => 'Ficha del expediente, canales oficiales registrados y acciones/hitos R01. Solo lectura.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => new stdClass(),
@@ -303,7 +303,7 @@ function preverix_llm_groq_tools(): array
             'type' => 'function',
             'function' => [
                 'name' => 'ver_vacios',
-                'description' => 'Ejecuta el auditor determinista (sin IA) sobre las 9 celdas M1–M9 y devuelve estado de cada celda, vacíos detectados con motivo y tarea correctiva (o frase obligatoria de cierre). Solo lectura.',
+                'description' => 'Auditor determinista de celdas M1–M9: estado, vacíos y tareas correctivas. Solo lectura.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => new stdClass(),
@@ -315,7 +315,7 @@ function preverix_llm_groq_tools(): array
             'type' => 'function',
             'function' => [
                 'name' => 'buscar_cargos',
-                'description' => 'Busca cargos del directorio por familia (compras_bienes, materiales_almacenes, usuario_tecnico, contratos), nivel (gerencia, jefatura, profesional) y titularidad. Solo lectura.',
+                'description' => 'Busca cargos del directorio por familia, nivel y titularidad. Solo lectura.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
@@ -342,7 +342,7 @@ function preverix_llm_groq_tools(): array
             'type' => 'function',
             'function' => [
                 'name' => 'ver_afirmaciones',
-                'description' => 'Devuelve las afirmaciones activas aprobadas de un cargo, persona o afirmación por su código (p. ej. DEMO-CAR-001, DEMO-PER-001, DEMO-AFI-006 o DEMO-D4-AFI-...), con estado de evidencia E, vigencia V, fuente y fechas. Solo lectura.',
+                'description' => 'Afirmaciones activas aprobadas por código de cargo, persona o afirmación. Solo lectura.',
                 'parameters' => [
                     'type' => 'object',
                     'properties' => [
@@ -375,7 +375,7 @@ function preverix_llm_gemini_tools(): array
                 ],
                 [
                     'name' => 'ver_vacios',
-                    'description' => 'Ejecuta el auditor determinista (sin IA) sobre las 9 celdas M1–M9 y devuelve estado de cada celda, vacíos detectados con motivo y tarea correctiva (o frase obligatoria de cierre). Solo lectura.',
+                    'description' => 'Auditor determinista de celdas M1–M9: estado, vacíos y tareas correctivas. Solo lectura.',
                 ],
                 [
                     'name' => 'buscar_cargos',
@@ -430,7 +430,7 @@ function preverix_llm_groq_agent_payload(string $model, array $messages, bool $a
     $body = [
         'model' => $model,
         'temperature' => 0,
-        'max_completion_tokens' => 4096,
+        'max_completion_tokens' => 1200,
         'messages' => $messages,
         'tools' => preverix_llm_groq_tools(),
         'tool_choice' => $allowTools ? 'auto' : 'none',

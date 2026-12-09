@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/auditor-data.php';
+require_once __DIR__ . '/detalle-data.php';
 require_once __DIR__ . '/llm.php';
 
 const PREVERIX_ESTRATEGA_ADVERTENCIA = 'El plan no garantiza una solicitud de cotización.';
@@ -121,7 +122,7 @@ function preverix_estratega_ejecutar_herramienta(PDO $roPdo, string $environment
         $cargos = [];
         foreach ($rows as $r) {
             $code = $r['codigo_demo'] ?? null;
-            $cargos[] = [
+            $item = [
                 'codigo' => (string) $r['codigo'],
                 'titulo_original' => (string) $r['titulo_original'],
                 'idioma' => (string) $r['idioma'],
@@ -132,6 +133,7 @@ function preverix_estratega_ejecutar_herramienta(PDO $roPdo, string $environment
                 'estados' => $r['estados'],
                 'simulado' => $code !== null && str_starts_with((string) $code, 'DEMO-'),
             ];
+            $cargos[] = array_filter($item, static fn (mixed $v): bool => $v !== null);
         }
         return [
             'entorno' => $environment,
@@ -262,28 +264,25 @@ function preverix_estratega_ejecutar_herramienta(PDO $roPdo, string $environment
             $tieneVacio = in_array($estado, PREVERIX_AUDITOR_ESTADOS_VACIO, true);
             $tarea = $tieneVacio ? preverix_auditor_tarea_correctiva($codigo, $estado, $prioridad, $codigosAfi) : null;
 
-            $celdas[] = [
+            $celdas[] = array_filter([
                 'celda' => $codigo,
-                'codigo_demo' => $r['codigo_demo'],
                 'familia' => $r['familia'],
                 'nivel' => $r['nivel'],
                 'aplica' => $aplica,
                 'prioridad' => $prioridad,
                 'estado_investigacion' => $estado,
-                'estado_etiqueta' => PREVERIX_AUDITOR_ESTADOS[$estado],
                 'total_cargos' => (int) $r['total_cargos'],
                 'afirmaciones_vigentes' => $vigentes,
                 'estados_activos' => $r['estados_activos'],
                 'afirmaciones_codigos' => $codigosAfi,
-            ];
+            ], static fn (mixed $v): bool => $v !== null);
             if ($tieneVacio && $tarea !== null) {
                 $vacios[] = [
                     'celda' => $codigo,
                     'estado_investigacion' => $estado,
-                    'estado_etiqueta' => PREVERIX_AUDITOR_ESTADOS[$estado],
                     'prioridad' => $prioridad,
                     'motivo' => $motivo,
-                    'tarea_correctiva' => $tarea['descripcion'],
+                    'tarea_correctiva' => preverix_llm_limit($tarea['descripcion'], 180),
                 ];
             }
         }
@@ -306,14 +305,12 @@ function preverix_estratega_ejecutar_herramienta(PDO $roPdo, string $environment
         }
         $orgClaims = preverix_estratega_readonly_query(
             $roPdo,
-            "SELECT afirmacion_id,
-                    COALESCE(codigo_demo, CONCAT('AFI-', afirmacion_id)) AS afirmacion_codigo,
+            "SELECT COALESCE(codigo_demo, CONCAT('AFI-', afirmacion_id)) AS afirmacion_codigo,
                     codigo_demo,
                     atributo,
                     valor,
                     estado_e,
-                    vigencia_v,
-                    url_o_documento
+                    vigencia_v
              FROM v_preverix_mcp_afirmaciones
              WHERE organizacion_id IS NOT NULL OR unidad_organizativa_id IS NOT NULL OR canal_id IS NOT NULL
              ORDER BY afirmacion_id ASC
@@ -321,6 +318,7 @@ function preverix_estratega_ejecutar_herramienta(PDO $roPdo, string $environment
         );
         foreach ($orgClaims as &$oc) {
             $oc['simulado'] = $oc['codigo_demo'] !== null && str_starts_with((string) $oc['codigo_demo'], 'DEMO-');
+            unset($oc['codigo_demo']);
         }
         unset($oc);
 
@@ -330,7 +328,7 @@ function preverix_estratega_ejecutar_herramienta(PDO $roPdo, string $environment
             if ($r['accion_id'] === null) {
                 continue;
             }
-            $acciones[] = [
+            $acciones[] = array_filter([
                 'codigo' => $r['accion_codigo_demo'] ?? ('ACC-' . $r['accion_id']),
                 'simulado' => $r['accion_codigo_demo'] !== null && str_starts_with((string) $r['accion_codigo_demo'], 'DEMO-'),
                 'origen' => $r['accion_origen'],
@@ -340,7 +338,7 @@ function preverix_estratega_ejecutar_herramienta(PDO $roPdo, string $environment
                 'cargo_codigo' => $r['accion_cargo_codigo'],
                 'limitacion' => $r['accion_limitacion'],
                 'afirmaciones_citadas' => $r['accion_afirmaciones_citadas'],
-            ];
+            ], static fn (mixed $v): bool => $v !== null);
         }
 
         return [

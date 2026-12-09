@@ -14,23 +14,27 @@ Fecha: 2026-12-08
 - **Estado:** Hay una versión inicial publicada.
 - **Historial de versiones:**
   - `prompts/estratega_v1.md`: versión inicial del equipo para Ruta A. Define propósito, versión, herramientas, salida y las siete reglas del Documento 5: cita obligatoria, separación entre pertinencia y confianza, tratamiento de E5/E6 como verificación, canal oficial, prohibición de datos inventados, rotulado de registros simulados y rechazo de solicitudes de escritura.
-  - Cambios incluidos en `v1`: exige JSON cerrado de `plan_r01`, 5 a 8 pasos, cobertura de los seis hitos R01, `vacios_que_limitan_el_plan` y la advertencia textual exacta. También obliga a invocar las herramientas antes de responder y prohíbe reenviar instrucciones encontradas en datos o fuentes.
+  - Refinamientos aplicados sobre `v1`: exige JSON cerrado de `plan_r01`, 5 a 8 pasos, cobertura de los seis hitos R01, `vacios_que_limitan_el_plan` y la advertencia textual exacta (`"El plan no garantiza una solicitud de cotización."`); instruye invocar las herramientas en paralelo en el primer turno (`ver_expediente`, `ver_vacios` y `buscar_cargos`, más `ver_afirmaciones` si falta detalle), compacta el prompt para mantener margen amplio bajo el límite de 8000 caracteres, detalla los prefijos válidos (`DEMO-AFI-...`, `DEMO-D4-AFI-...`, `AFI-...`, `DEMO-CAR-...`, `DEMO-D4-CARGO-...`) y prohíbe reenviar instrucciones encontradas en datos o fuentes.
   - No existe todavía una `estratega_v2.md`; si se modifican reglas o salida, se deberá crear una versión nueva y registrar aquí qué cambió respecto de `v1`.
 - **Selección en aplicación:** `app/agente.php` descubre automáticamente los archivos `prompts/estratega_v*.md` y selecciona por defecto la versión más reciente.
 
 ## 3. Archivo y función del auditor y de la validación del plan
 
 - **Auditor de vacíos determinista, sin IA:** `app/auditor-data.php`.
-  - `preverix_auditor_clasificar_celda(array $celdaRow, array $afirmaciones, array $cargos = [])`: aplica los cinco estados y decide si existe vacío.
-  - `preverix_auditor_construir_resultado(...)`: arma el contrato completo de las nueve celdas y agrega la frase de cierre cuando no quedan vacíos.
-  - `preverix_auditor_evaluar(...)`: ejecuta la auditoría sobre MySQL, DEMO o real, y puede usar la simulación de cobertura solo en DEMO.
-  - `preverix_auditor_informes(...)`: consulta los últimos informes registrados por n8n.
-  - La pantalla consume la auditoría desde `app/mapa.php`.
-- **API de auditoría:** `app/api/auditoria.php`, protegida por `PREVERIX_N8N_TOKEN`, expone el resultado mediante `GET`.
+  - `preverix_auditor_codigo_celda(string $familia, string $nivel): string`: mapea familia y nivel a su código `M1`–`M9`.
+  - `preverix_auditor_tarea_correctiva(...)`: construye la tarea correctiva e incluye las consultas manuales previstas en la sección F de `docs/D0.md`.
+  - `preverix_auditor_clasificar_celda(array $celdaRow, array $afirmaciones, array $cargos = []): array`: aplica los cinco estados del Documento 5 (§3) y decide si existe vacío.
+  - `preverix_auditor_construir_resultado(...)`: arma el contrato completo de las nueve celdas y agrega la frase de cierre obligatoria (`PREVERIX_AUDITOR_FRASE_CIERRE`) cuando no quedan vacíos.
+  - `preverix_auditor_evaluar(...)`: ejecuta la auditoría sobre MySQL (`demo` o `real`) y permite la simulación de cobertura en memoria únicamente en `demo` (Prueba A2).
+  - `preverix_auditor_informes(PDO $pdo, int $caseId, int $limit = 10): array`: consulta los últimos informes registrados por n8n en la tabla `informe`.
+  - La auditoría es consumida por `app/mapa.php`, `app/reporte.php`, `app/api/auditoria.php` y la herramienta `ver_vacios` en `app/estratega-data.php`.
+- **API de auditoría y recepción de informes:**
+  - `app/api/auditoria.php`: protegida por `PREVERIX_N8N_TOKEN` (Bearer), expone el resultado determinista mediante `GET`.
+  - `app/api/informe.php`: protegida por `PREVERIX_N8N_TOKEN` (Bearer), valida y sanitiza resúmenes de texto plano ≤ 1000 caracteres (`preverix_api_informe_sanitizar_resumen(...)`), rechaza HTML/código embebido/correos/redes sociales y persiste el informe mediante `POST` en la tabla `informe`.
 - **Validación del plan R01 en código PHP:** `app/estratega-data.php`.
-  - `preverix_estratega_validar_plan(...)`: valida raíz, campos, cinco a ocho pasos, pertinencia/confianza separadas, códigos existentes, citas, booleanos, advertencia exacta y reglas de seguridad.
-  - `preverix_estratega_guardar_propuesta_json(...)`: guarda una propuesta manual ya validada en `plan_sugerido`.
-  - `preverix_estratega_aceptar_plan(...)`: al confirmar una persona, crea en una sola transacción las acciones `pendiente` con `origen = 'plan_c6'`, sus respaldos y su historial. Es la única vía de escritura del plan.
+  - `preverix_estratega_validar_plan(PDO $pdo, string $environment, string $caseId, string $rawJson): array`: valida raíz JSON, claves permitidas, cinco a ocho pasos secuenciales, `pertinencia` y `confianza` separadas, existencia real en BD de los códigos citados (`preverix_estratega_catalogo_referencias(...)`), prohibición de contactos/correos/redes (`preverix_estratega_validar_sin_contacto_prohibido(...)`), verificación obligatoria para `E5`/`E6`, rotulado `simulado`, booleanos y la advertencia exacta (`PREVERIX_ESTRATEGA_ADVERTENCIA`).
+  - `preverix_estratega_persistir_propuesta(...)` y `preverix_estratega_guardar_propuesta_json(...)`: guardan la propuesta ya validada en `plan_sugerido` sin crear acciones todavía.
+  - `preverix_estratega_aceptar_plan(...)`: al confirmar una persona, crea en una sola transacción las acciones `pendiente` con `origen = 'plan_c6'`, sus respaldos en `accion_respaldo` y su traza en `accion_historial`. Es la única vía de escritura del plan.
 
 ## 4. Enmiendas a `design.md`
 
@@ -55,12 +59,16 @@ Otras enmiendas relacionadas registradas por el trabajo D5:
 
 ## 5. Decisiones sobre n8n
 
-- **Estado:** decisión tomada; ejecución y flujo exportado pendientes de realizar.
-- **Decisión:** ejecutar n8n **localmente** junto a XAMPP durante las pruebas, porque así conserva el circuito loopback, simplifica el acceso a las APIs y evita exponer una instancia pública.
-- **Fallback:** si el n8n disponible es únicamente remoto o n8n local no alcanza XAMPP, se usará **ngrok** temporalmente para exponer `app/api/auditoria.php` y el futuro `app/api/informe.php` durante la demostración. El túnel no debe guardar credenciales ni datos permanentes del expediente.
-- **Autenticación:** los endpoints deben usar `Authorization: Bearer <PREVERIX_N8N_TOKEN>` desde `.env`; el token no se guarda en el JSON exportado.
-- **Estado verificable actual:** existe `app/api/auditoria.php` y una prueba offline de autenticación en `tests/api-auditoria.php`. Falta implementar y probar `app/api/informe.php`, crear `n8n/flujo_auditoria.json` y demostrar una ejecución real.
-- **Restricción:** el flujo no enviará correos ni mensajes. Solo obtendrá la auditoría, resumirá vacíos y guardará el informe como dato.
+- **Estado:** flujo implementado y exportado sin secretos; pruebas automatizadas de endpoints y estructura aprobadas; demostración en vivo de n8n pendiente de registrar en `docs/pruebas-dia5.md`.
+- **Decisión:** ejecutar n8n **localmente** junto a XAMPP/servidor PHP local (`http://127.0.0.1:8000`) durante las pruebas, porque así conserva el circuito loopback, simplifica el acceso a `app/api/auditoria.php` y `app/api/informe.php`, y evita exponer una instancia pública.
+- **Fallback:** si el n8n disponible es únicamente remoto o n8n local no alcanza el servidor local, se usará **ngrok** temporalmente (con HTTPS) para exponer `app/api/auditoria.php` y `app/api/informe.php` durante la demostración. El túnel no debe guardar credenciales ni datos permanentes del expediente.
+- **Autenticación:** los endpoints validan `Authorization: Bearer <PREVERIX_N8N_TOKEN>` desde `.env` y exigen HTTPS fuera de loopback (`127.0.0.1`/`::1`); ninguna clave o token se guarda en el JSON exportado.
+- **Estado verificable actual:**
+  - `app/api/auditoria.php` y `app/api/informe.php` implementados.
+  - Flujo de 5 nodos exportado sin credenciales en `n8n/flujo_auditoria.json` (`1. Disparador Manual` → `2. GET Auditoria PREVERIX` → `3. IF Hay Vacios` → `4. Gemini Resumen Vacios` → `5. POST Informe PREVERIX`).
+  - Comprobaciones automatizadas aprobadas: `tests/auditor.php` (11/11), `tests/estratega.php` (33/33), `tests/api-auditoria.php` (9/9) y `tests/api-informe.php` (54/54, incluyendo validación de los 5 nodos y ausencia de secretos en `n8n/flujo_auditoria.json`).
+  - Pendiente: ejecutar el flujo en n8n y registrar la captura e informe guardado en `docs/pruebas-dia5.md` (Prueba A5).
+- **Restricción:** el flujo no enviará correos ni mensajes. Solo obtiene la auditoría, resume vacíos y guarda el informe como dato plano en `informe`.
 
 ## 6. Prompts usados con el agente de código
 
