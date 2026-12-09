@@ -231,9 +231,36 @@ function initializeExtractionChecklist() {
     syncState();
 }
 
+function initializeStrategistPresets() {
+    document.addEventListener('click', function (event) {
+        const preset = event.target.closest('[data-agent-preset]');
+        if (!preset) {
+            return;
+        }
+        const textarea = document.getElementById('agente-pregunta');
+        if (!textarea) {
+            return;
+        }
+        textarea.value = preset.getAttribute('data-agent-preset') || '';
+        textarea.focus();
+    });
+}
+
+function initializeReportPrinting() {
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-print-report]');
+        if (!button) {
+            return;
+        }
+        window.print();
+    });
+}
+
 initializeDirectoryFilters();
 initializeDirectoryTabs();
 initializeDetailAttributes();
 initializeExtractionChecklist();
+initializeStrategistPresets();
+initializeReportPrinting();
 window.addEventListener('hashchange', openTargetedHistory);
 openTargetedHistory();

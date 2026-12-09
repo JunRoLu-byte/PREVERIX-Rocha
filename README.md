@@ -12,6 +12,12 @@ Las propuestas válidas quedan pendientes de revisión. «Aceptar e incorporar»
 
 El servidor MCP se instala y conecta siguiendo [mcp/README.md](mcp/README.md); su configuración para Antigravity está en [.mcp.json](.mcp.json) y para VS Code en `.vscode/mcp.json`. Usa una cuenta propia con `SELECT` sobre tres vistas (`v_preverix_mcp_cargos`, `v_preverix_mcp_unidades` y `v_preverix_mcp_afirmaciones`), distinta de PHP. [scripts/d4-activar-mcp.php](scripts/d4-activar-mcp.php) prepara las vistas/cuenta local con el perfil administrativo existente y guarda el secreto solo en `.env`; no usarlo para migrar D3.
 
+### API de auditoría para n8n
+
+`GET /api/auditoria.php` ejecuta el auditor determinista en DEMO y devuelve las nueve celdas, sus conteos, los vacíos con motivo y tarea correctiva, y `frase_cierre` cuando no hay vacíos. `?entorno=real` selecciona la base real; se aceptan únicamente `demo` y `real`. La conexión es de solo lectura y la respuesta omite afirmaciones y datos personales detallados.
+
+Configura un token aleatorio en `PREVERIX_N8N_TOKEN` dentro del `.env` local (genera uno con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`; no lo guardes en Git ni en el flujo n8n). Envía la cabecera `Authorization: Bearer <token>`. Sin token configurado la API responde `503`; una cabecera ausente o inválida responde `401`. La variable vacía de [.env.example](.env.example) es solo una plantilla. Por HTTP solo acepta conexiones loopback; para n8n remoto usa HTTPS.
+
 Las comprobaciones rápidas y las pruebas académicas aún pendientes se distinguen en [pruebas-dia4.md](docs/pruebas-dia4.md). El prompt del equipo (`prompts/extractor_v3.md`) y la configuración Groq/Gemini son necesarios para demostrar extracción IA real; no están sustituidos por respuestas simuladas.
 
 **Estado del proyecto.** P1–P5 y el servidor MCP están implementados: ficha, directorio, detalle, registro/corrección de afirmaciones, extracción asistida con IA y consulta MCP de solo lectura en DEMO. P4 conserva el historial y controla reenvíos y conflictos; P5 incorpora propuestas verificadas con aprobación humana previa. Para levantar toda la aplicación desde cero (núcleo P1–P4, migraciones P5 y servidor MCP), sigue [Instalación reproducible](#instalación-reproducible). Si ya tienes una instalación con datos, aplica únicamente las migraciones y permisos descritos en [P4](#p4--registrar-o-corregir-afirmaciones) y [Paso 3b](#3b-migrar-d4-y-conceder-permisos-de-p5-y-mcp).
@@ -200,6 +206,7 @@ PREVERIX_MCP_DEMO_HOST=127.0.0.1
 PREVERIX_MCP_DEMO_PORT=3306
 PREVERIX_MCP_DEMO_USER=preverix_mcp_demo
 PREVERIX_MCP_DEMO_PASSWORD=
+PREVERIX_N8N_TOKEN=
 ```
 
 Usa una clave por línea y sin comentarios al final del valor. Conserva el hash completo, incluidos sus signos `$`; no guardes la contraseña del operador en texto plano. `.env` y `.local/` están excluidos de Git. La aplicación lee directamente este archivo; no necesitas copiar ni renombrar [config.example.php](app/config.example.php). Las bases están fijadas allí: `demo` selecciona `preverix_demo` y `real` selecciona `preverix_real`.

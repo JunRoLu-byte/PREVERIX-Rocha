@@ -13,3 +13,7 @@ La respuesta debe contener solo el JSON obligatorio, sin estado de evidencia ni 
 - `extractor_v1.md`: ocupa 12 290 caracteres y supera ese límite incluso sin fuente.
 - `extractor_v2.md`: ocupa 5 490 caracteres y deja 2 510 para el texto fuente.
 - `extractor_v3.md`: ocupa 5 098 caracteres y deja **2 902 caracteres** para el texto fuente (contando el archivo completo con encabezado YAML tal como lo carga PHP), además de exigir explícitamente con regla y ejemplo la separación atómica de experiencias enumeradas. Los textos A (total 5 475), B (total 5 348) y C (total 5 414) caben con amplio margen. El límite de 6 000 caracteres del editor web se aplica al cuerpo y su encabezado también cuenta al extraer.
+
+## Prompt del Agente Estratega R01 (Día 5)
+
+- `estratega_v1.md`: versión inicial del equipo para el Agente Estratega R01 (Ruta A), con encabezado estándar (`proposito`, `version`, `herramientas`, `salida`, `reglas`, `cambios_respecto_de_la_version_anterior`), las 7 reglas obligatorias del Documento 5 (§4.3) y el esquema JSON cerrado de `plan_r01` (5 a 8 pasos cubriendo los 6 hitos R01), `vacios_que_limitan_el_plan` y `advertencia: "El plan no garantiza una solicitud de cotización."`.

@@ -96,7 +96,17 @@ function preverix_page_start(
 ): void
 {
     $title = $operator === null && $page === 'expediente' ? 'Inicio de sesión'
-        : (['expediente' => 'Ficha del expediente', 'corregir' => 'Corregir ficha', 'directorio' => 'Directorio', 'detalle' => 'Detalle con evidencia', 'afirmacion' => 'Registrar o corregir afirmación', 'extraer' => 'Extraer afirmaciones'][$page] ?? 'PREVERIX');
+        : ([
+            'expediente' => 'Ficha del expediente',
+            'corregir' => 'Corregir ficha',
+            'directorio' => 'Directorio',
+            'detalle' => 'Detalle con evidencia',
+            'afirmacion' => 'Registrar o corregir afirmación',
+            'extraer' => 'Extraer afirmaciones',
+            'mapa' => 'Mapa y Auditor de vacíos',
+            'agente' => 'Agente Estratega R01',
+            'reporte' => 'Reporte R01',
+        ][$page] ?? 'PREVERIX');
     $authenticated = $environment !== null && $operator !== null;
     $GLOBALS['preverix_authenticated_shell'] = $authenticated;
     $caseUrl = preverix_case_url($environment ?? 'demo');
@@ -136,6 +146,9 @@ function preverix_page_start(
                         'expediente' => preverix_case_url($key),
                         'corregir' => preverix_case_edit_url($key),
                         'extraer' => 'extraer.php?entorno=' . $key,
+                        'mapa' => 'mapa.php?entorno=' . $key,
+                        'agente' => 'agente.php?entorno=' . $key,
+                        'reporte' => 'reporte.php?entorno=' . $key,
                         default => 'directorio.php?entorno=' . $key,
                     };
                     ?>
@@ -165,6 +178,9 @@ function preverix_page_start(
         <nav aria-label="Navegación principal">
             <a href="<?= preverix_html($caseUrl) ?>" <?= in_array($page, ['expediente', 'corregir'], true) ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">description</span> Expediente</a>
             <a href="<?= preverix_html($directoryHref) ?>" <?= $page === 'directorio' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">groups</span> Directorio</a>
+            <a href="mapa.php?entorno=<?= preverix_html($environment) ?>" <?= $page === 'mapa' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">grid_view</span> Mapa y Auditor</a>
+            <a href="agente.php?entorno=<?= preverix_html($environment) ?>" <?= $page === 'agente' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">psychology</span> Estratega R01</a>
+            <a href="reporte.php?entorno=<?= preverix_html($environment) ?>" <?= $page === 'reporte' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">print</span> Reporte R01</a>
             <a href="extraer.php?entorno=<?= preverix_html($environment) ?>" <?= $page === 'extraer' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span> Extraer afirmaciones</a>
             <?php if ($detailUrl !== null): ?>
                 <a href="<?= preverix_html($detailUrl) ?>" <?= $page === 'detalle' ? 'aria-current="page"' : '' ?>><span class="material-symbols-outlined" aria-hidden="true">fact_check</span> Detalle con evidencia</a>

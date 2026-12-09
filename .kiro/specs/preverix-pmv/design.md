@@ -420,7 +420,7 @@ La asociación es explícita y verificable: la fase 2 del auditor (§4.4) consul
 | aplica | boolean | NOT NULL | Distinto de prioridad; TRUE en las nueve inicialmente (M7 TRUE por P-01) |
 | motivo_no_aplica | varchar | NULL | Obligatorio si `aplica=FALSE`; cambio con motivo registrado (R-03-CA08) |
 | prioridad | enum (alta_critica, alta, media, baja) | NOT NULL | M4 y M7: baja |
-| estado_investigacion | enum (sin_investigar, sin_evidencia_suficiente, en_conflicto, con_evidencia_util) | NULL | Calculado por PHP (§4.4); se persiste como snapshot con fecha o se deriva en consulta; una celda no aplicable con motivo sigue visible y no genera tarea |
+| estado_investigacion | enum (no_aplica, sin_evidencia, solo_sugerida, evidencia_parcial, con_evidencia_cliente) | NULL | Calculado por PHP (§4.4, enmienda D5); se persiste como snapshot con fecha o se deriva en consulta; una celda no aplicable con motivo sigue visible y no genera tarea |
 
 #### busqueda_manual
 id, celda_id (FK), consulta (varchar, las consultas manuales iniciales de D0 F u otras), idioma, fecha, resultado (resumen o «sin resultado»). Distingue «Sin investigar» (ni búsquedas ni registros) de «Sin evidencia suficiente».
@@ -665,17 +665,18 @@ Las nueve celdas existen por expediente con `aplica=TRUE` inicialmente. Configur
 
 La prioridad baja (M4, M7) **conserva** el estado de investigación y genera tareas de prioridad baja (R-03-CA07); una celda no aplicable con motivo sigue visible sin tarea (R-03-CA08). Aplicabilidad ≠ prioridad ≠ existencia de cargos. La decisión M7 («Sí», baja) es la interpretación P-01 del D0 F; M6 mantiene prioridad alta conforme a product.md y D0 F.
 
-### 4.4 Algoritmo del estado de investigación (resolución K-02)
+### 4.4 Algoritmo del estado de investigación (enmienda D5 · Documento 5 §3)
 
-Determinista, ejecutado solo por PHP/MySQL (R-03-CA06), mismo contrato con o sin IA:
+Determinista, ejecutado solo por PHP/MySQL (R-03-CA06; nunca decide la IA), mismo contrato con o sin IA. Recorre las nueve celdas (`M1`–`M9`) del expediente activo y asigna uno de los **cinco estados** del Documento 5 §3:
 
-**Fase 1 — Conflicto a nivel de celda.** Se reúnen todos los registros asociados a la celda vía `afirmacion_celda` (afirmaciones asociadas por pertinencia registrada), sus versiones activas, evaluaciones E/V y revisiones, más las búsquedas manuales anotadas, y se buscan E6 cuyo motivo sea contradicción o ambigüedad, o conflictos abiertos en cualquiera de ellos. Si existe al menos uno → estado **«En conflicto»** con el motivo y las referencias. Un E6 por insuficiencia sola NO es conflicto (R-03-CA04). Esta fase prevalece: ningún registro útil o insuficiente puede desplazar la contradicción (resolución de la precisión K-02).
+1. **No aplica (`no_aplica`):** la celda se marcó como no aplicable en `celda_matriz` (`aplica = 0`). Sigue visible con su `motivo_no_aplica` y no genera vacío ni tarea correctiva.
+2. **Con evidencia del cliente (`con_evidencia_cliente`):** existe al menos una afirmación vinculada a un cargo de esa familia y nivel (vía `afirmacion_celda` o cargo/vínculo de la celda, con versión activa aprobada) en estado `E1` («Confirmado por el cliente») o `E3` («Corroborado por fuentes independientes») con vigencia `V1` («vigente con evidencia»). Significa cobertura documental registrada; no exhaustividad ni autoridad de compra. No genera vacío.
+3. **Evidencia parcial (`evidencia_parcial`):** hay al menos una afirmación vigente de tercero (`E4`), declarada por el profesional (`E2`) o testimonio (`E7`), pero ninguna confirmada/corroborada por el cliente (`E1`/`E3` con `V1`). Genera vacío.
+4. **Solo sugerida (`solo_sugerida`):** todas las afirmaciones de la celda están en `E5` («Sugerido por PREVERIX») o `E6` («Pendiente o en conflicto»). Genera vacío.
+5. **Sin evidencia (`sin_evidencia`):** ninguna afirmación vigente apunta a un cargo de esa familia y ese nivel. Genera vacío.
 
-**Fase 2 — Con evidencia útil.** Solo si la fase 1 no declaró conflicto: existe al menos un registro que cumple **conjuntamente**: versión activa aprobada; asociada a la celda en `afirmacion_celda` (familia/nivel pertinentes); respaldado por fuente oficial pública del cliente con fragmento (E1; corroboración adicional aparte); V1; sin conflicto abierto (en el registro o en la celda, ya garantizado por la fase 1) → **«Con evidencia útil»**. Significa cobertura documental; no exhaustividad ni autoridad de compra (R-03-CA09; el auditor y el reporte no usan esas palabras para describirla).
-
-**Fase 3 — Sin evidencia suficiente.** Si hay búsquedas manuales anotadas o registros pero ninguno cumple la fase 2 → **«Sin evidencia suficiente»** con causa concreta (solo propuestas pendientes, solo E5, solo E7, solo V2/V3, falta de respaldo oficial…).
-
-**Fase 4 — Sin investigar.** Solo si no hay ningún registro ni búsqueda manual anotada → **«Sin investigar»**.
+**Regla de vacíos y cierre obligatorio:** por cada celda con vacío (`sin_evidencia`, `solo_sugerida` o `evidencia_parcial`), el auditor devuelve `celda`, `motivo` y una `tarea_correctiva` que incluye las consultas manuales previstas en la matriz de la sección F del D0. El auditor **nunca** declara cobertura total: si ninguna celda tiene vacíos, devuelve textualmente:
+`Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos`
 
 ### 4.5 Dónde se garantiza cada invariante
 
@@ -792,10 +793,11 @@ El núcleo determinista PHP produce el contrato sin IA (R-13-CA02/CA07); el apoy
 | celdas[].nivel | enum | Sí | `gerencia` \| `jefatura` \| `profesional` |
 | celdas[].aplica | boolean | Sí | |
 | celdas[].prioridad | enum | Sí | `alta_critica` \| `alta` \| `media` \| `baja` |
-| celdas[].estado_investigacion | enum | Sí | `sin_investigar` \| `sin_evidencia_suficiente` \| `en_conflicto` \| `con_evidencia_util` |
+| celdas[].estado_investigacion | enum | Sí | `no_aplica` \| `sin_evidencia` \| `solo_sugerida` \| `evidencia_parcial` \| `con_evidencia_cliente` |
 | celdas[].causa | string | Sí | ≤ 500 |
 | celdas[].referencias | array de strings | Sí | Ids `AFV-*`/`BUSQ-*` existentes en el expediente (semántica) |
 | vacios | array | Sí | 0–n; {celda (enum M1–M9), motivo, tarea_correctiva: {descripcion ≤ 500, prioridad enum, redaccion_ia boolean}} |
+| frase_cierre | string \| null | Sí | Obligatoria y textual si `vacios` está vacío: `"Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos"`; `null` si hay vacíos |
 | limitaciones | array de strings | Sí | ≥ 1; ≤ 300 c/u |
 
 **Ejemplo completo de salida con las nueve celdas (DEMO):**
@@ -808,25 +810,26 @@ El núcleo determinista PHP produce el contrato sin IA (R-13-CA02/CA07); el apoy
   "entorno": "demo",
   "ts": "2026-12-05T15:00:00Z",
   "celdas": [
-    { "celda": "M1", "familia": "compras_bienes", "nivel": "gerencia", "aplica": true, "prioridad": "media", "estado_investigacion": "sin_evidencia_suficiente", "causa": "Búsqueda manual anotada 05/12/2026; registros solo E7 (testimonio DEMO).", "referencias": ["BUSQ-0001", "AFV-0004"] },
-    { "celda": "M2", "familia": "compras_bienes", "nivel": "jefatura", "aplica": true, "prioridad": "alta_critica", "estado_investigacion": "con_evidencia_util", "causa": "Registro AFV-0012: versión activa aprobada, E1 (fuente oficial de prueba DEMO), V1, sin conflicto abierto. Cobertura documental; no exhaustividad ni autoridad de compra.", "referencias": ["AFV-0012"] },
-    { "celda": "M3", "familia": "compras_bienes", "nivel": "profesional", "aplica": true, "prioridad": "alta_critica", "estado_investigacion": "sin_evidencia_suficiente", "causa": "Búsqueda manual anotada sin registros que cumplan 'con evidencia útil'.", "referencias": ["BUSQ-0003"] },
-    { "celda": "M4", "familia": "materiales_almacenes", "nivel": "gerencia", "aplica": true, "prioridad": "baja", "estado_investigacion": "sin_investigar", "causa": "Sin registros ni búsquedas manuales anotadas.", "referencias": [] },
-    { "celda": "M5", "familia": "materiales_almacenes", "nivel": "jefatura", "aplica": true, "prioridad": "media", "estado_investigacion": "sin_evidencia_suficiente", "causa": "Solo propuesta pendiente de revisión.", "referencias": ["PRO-0007"] },
-    { "celda": "M6", "familia": "materiales_almacenes", "nivel": "profesional", "aplica": true, "prioridad": "alta", "estado_investigacion": "sin_evidencia_suficiente", "causa": "Registro con vigencia V2 (fecha no disponible).", "referencias": ["AFV-0009"] },
-    { "celda": "M7", "familia": "usuario_tecnico", "nivel": "gerencia", "aplica": true, "prioridad": "baja", "estado_investigacion": "sin_investigar", "causa": "Sin registros ni búsquedas manuales anotadas.", "referencias": [] },
-    { "celda": "M8", "familia": "usuario_tecnico", "nivel": "jefatura", "aplica": true, "prioridad": "alta_critica", "estado_investigacion": "con_evidencia_util", "causa": "Registro AFV-0015: versión activa aprobada, E1 (fuente oficial de prueba DEMO), V1, sin conflicto abierto. Cobertura documental; no exhaustividad ni autoridad de compra.", "referencias": ["AFV-0015"] },
-    { "celda": "M9", "familia": "usuario_tecnico", "nivel": "profesional", "aplica": true, "prioridad": "media", "estado_investigacion": "en_conflicto", "causa": "AFV-0018 en E6 por contradicción: dos fuentes de prueba DEMO discrepan sobre el alcance del cargo.", "referencias": ["AFV-0018", "FTE-DEMO-004", "FTE-DEMO-005"] }
+    { "celda": "M1", "familia": "compras_bienes", "nivel": "gerencia", "aplica": true, "prioridad": "media", "estado_investigacion": "evidencia_parcial", "causa": "Búsqueda manual anotada 05/12/2026; registros solo E7 (testimonio DEMO), sin confirmación del cliente.", "referencias": ["BUSQ-0001", "AFV-0004"] },
+    { "celda": "M2", "familia": "compras_bienes", "nivel": "jefatura", "aplica": true, "prioridad": "alta_critica", "estado_investigacion": "con_evidencia_cliente", "causa": "Registro AFV-0012: versión activa aprobada, E1 (fuente oficial de prueba DEMO), V1. Cobertura documental; no exhaustividad ni autoridad de compra.", "referencias": ["AFV-0012"] },
+    { "celda": "M3", "familia": "compras_bienes", "nivel": "profesional", "aplica": true, "prioridad": "alta_critica", "estado_investigacion": "sin_evidencia", "causa": "Ninguna afirmación vigente apunta a un cargo de esta familia y nivel.", "referencias": ["BUSQ-0003"] },
+    { "celda": "M4", "familia": "materiales_almacenes", "nivel": "gerencia", "aplica": true, "prioridad": "baja", "estado_investigacion": "sin_evidencia", "causa": "Sin afirmaciones vigentes para esta celda.", "referencias": [] },
+    { "celda": "M5", "familia": "materiales_almacenes", "nivel": "jefatura", "aplica": true, "prioridad": "media", "estado_investigacion": "solo_sugerida", "causa": "Todas las afirmaciones de la celda están en E5 (Sugerido por PREVERIX) o E6 (Pendiente).", "referencias": ["PRO-0007"] },
+    { "celda": "M6", "familia": "materiales_almacenes", "nivel": "profesional", "aplica": true, "prioridad": "alta", "estado_investigacion": "evidencia_parcial", "causa": "Registro E4/V2 sin confirmación del cliente con vigencia V1.", "referencias": ["AFV-0009"] },
+    { "celda": "M7", "familia": "usuario_tecnico", "nivel": "gerencia", "aplica": true, "prioridad": "baja", "estado_investigacion": "sin_evidencia", "causa": "Sin afirmaciones vigentes para esta celda.", "referencias": [] },
+    { "celda": "M8", "familia": "usuario_tecnico", "nivel": "jefatura", "aplica": true, "prioridad": "alta_critica", "estado_investigacion": "con_evidencia_cliente", "causa": "Registro AFV-0015: versión activa aprobada, E1 (fuente oficial de prueba DEMO), V1. Cobertura documental; no exhaustividad ni autoridad de compra.", "referencias": ["AFV-0015"] },
+    { "celda": "M9", "familia": "usuario_tecnico", "nivel": "profesional", "aplica": true, "prioridad": "media", "estado_investigacion": "solo_sugerida", "causa": "AFV-0018 en E6 (Pendiente o en conflicto): dos fuentes de prueba DEMO discrepan sobre el alcance del cargo.", "referencias": ["AFV-0018", "FTE-DEMO-004", "FTE-DEMO-005"] }
   ],
   "vacios": [
-    { "celda": "M1", "motivo": "sin_evidencia_suficiente", "tarea_correctiva": { "descripcion": "Investigar la gerencia de compras de bienes con fuentes oficiales del cliente.", "prioridad": "media", "redaccion_ia": false } },
-    { "celda": "M3", "motivo": "sin_evidencia_suficiente", "tarea_correctiva": { "descripcion": "Investigar cargos profesionales de compras de bienes (registro manual o extracción C4).", "prioridad": "alta_critica", "redaccion_ia": false } },
-    { "celda": "M4", "motivo": "sin_investigar", "tarea_correctiva": { "descripcion": "Anotar búsqueda manual inicial para la celda M4.", "prioridad": "baja", "redaccion_ia": false } },
-    { "celda": "M5", "motivo": "sin_evidencia_suficiente", "tarea_correctiva": { "descripcion": "Revisar la propuesta pendiente PRO-0007.", "prioridad": "media", "redaccion_ia": false } },
-    { "celda": "M6", "motivo": "sin_evidencia_suficiente", "tarea_correctiva": { "descripcion": "Buscar fuente con fecha efectiva del atributo para AFV-0009.", "prioridad": "alta", "redaccion_ia": false } },
-    { "celda": "M7", "motivo": "sin_investigar", "tarea_correctiva": { "descripcion": "Anotar búsqueda manual inicial para la celda M7 (usuario técnico, gerencia).", "prioridad": "baja", "redaccion_ia": false } },
-    { "celda": "M9", "motivo": "en_conflicto", "tarea_correctiva": { "descripcion": "Resolver la contradicción de AFV-0018 con una fuente oficial adicional o declarar la limitación.", "prioridad": "media", "redaccion_ia": false } }
+    { "celda": "M1", "motivo": "evidencia_parcial", "tarea_correctiva": { "descripcion": "Investigar la gerencia de compras de bienes con fuentes oficiales del cliente.", "prioridad": "media", "redaccion_ia": false } },
+    { "celda": "M3", "motivo": "sin_evidencia", "tarea_correctiva": { "descripcion": "Investigar cargos profesionales de compras de bienes (registro manual o extracción C4).", "prioridad": "alta_critica", "redaccion_ia": false } },
+    { "celda": "M4", "motivo": "sin_evidencia", "tarea_correctiva": { "descripcion": "Anotar búsqueda manual inicial para la celda M4.", "prioridad": "baja", "redaccion_ia": false } },
+    { "celda": "M5", "motivo": "solo_sugerida", "tarea_correctiva": { "descripcion": "Verificar la propuesta sugerida PRO-0007 con fuente oficial del cliente.", "prioridad": "media", "redaccion_ia": false } },
+    { "celda": "M6", "motivo": "evidencia_parcial", "tarea_correctiva": { "descripcion": "Buscar fuente del cliente con fecha efectiva del atributo para AFV-0009.", "prioridad": "alta", "redaccion_ia": false } },
+    { "celda": "M7", "motivo": "sin_evidencia", "tarea_correctiva": { "descripcion": "Anotar búsqueda manual inicial para la celda M7 (usuario técnico, gerencia).", "prioridad": "baja", "redaccion_ia": false } },
+    { "celda": "M9", "motivo": "solo_sugerida", "tarea_correctiva": { "descripcion": "Resolver la contradicción de AFV-0018 (E6) con una fuente oficial adicional o declarar la limitación.", "prioridad": "media", "redaccion_ia": false } }
   ],
+  "frase_cierre": null,
   "limitaciones": [
     "La auditoría evalúa cobertura documental registrada; no declara inexistencia de cargos, exhaustividad ni cobertura total.",
     "M4 y M7 son aplicables con prioridad baja (P-01); conservan su estado de investigación."
@@ -834,7 +837,7 @@ El núcleo determinista PHP produce el contrato sin IA (R-13-CA02/CA07); el apoy
 }
 ```
 
-Nota: M9 «en_conflicto» pese a que M2/M8 tienen evidencia útil: el conflicto se evalúa por celda (§4.4 fase 1) y ninguna celda util desplaza a otra. Las celdas «con evidencia útil» no generan vacío.
+Nota: M9 «solo_sugerida» (E6) pese a que M2/M8 tienen «con_evidencia_cliente»: el estado se evalúa por celda (§4.4) y ninguna celda cubierta desplaza a otra. Las celdas en `no_aplica` o `con_evidencia_cliente` no generan vacío. Si `vacios` resulta vacío, `frase_cierre` toma el texto obligatorio: `"Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos"`.
 
 **Ejemplo de error (DEMO):**
 
@@ -915,8 +918,8 @@ Regla semántica central (R-14-CA06): **toda referencia devuelta (cargo_id, cana
     { "canal_id": "CAN-DEMO-001", "tipo": "formulario", "url": "https://demo.example/registro-proveedores" }
   ],
   "vacios": [
-    { "celda": "M3", "estado_investigacion": "sin_evidencia_suficiente" },
-    { "celda": "M9", "estado_investigacion": "en_conflicto" }
+    { "celda": "M3", "estado_investigacion": "sin_evidencia" },
+    { "celda": "M9", "estado_investigacion": "solo_sugerida" }
   ],
   "contexto_total_caracteres": 1743
 }
@@ -986,7 +989,7 @@ Regla semántica central (R-14-CA06): **toda referencia devuelta (cargo_id, cana
         "estado_e": null,
         "vigencia": null,
         "conflicto": false,
-        "justificacion": "Sin respaldo suficiente: celda M3 en 'sin_evidencia_suficiente'. No se crea una afirmación E/V vacía.",
+        "justificacion": "Sin respaldo suficiente: celda M3 en 'sin_evidencia'. No se crea una afirmación E/V vacía.",
         "evaluaciones_por_afirmacion": []
       },
       "fuentes": [],
@@ -1363,3 +1366,9 @@ Esta actualización fijó MySQL Server como único motor admitido y amplió R-07
 ### 13.6 Integración D4 — Paso 1
 
 Las decisiones, fallos y resultados ejecutados se registran en [`docs/bitacora-dia4.md`](../../../docs/bitacora-dia4.md). La migración `database/migrations/dia4_001.sql` y los permisos asociados pasaron en instancias aisladas de actualización D3 y de instalación limpia; la secuencia de aprobación humana y el contrato C4 también se comprobaron allí. La instalación de trabajo permanece sin migrar hasta disponer de respaldo verificado. El Paso 0 no se considera cerrado y no se habilita el Paso 2.
+
+### 13.7 Enmiendas del Documento 5 (D5 — Auditor de vacíos)
+
+- **Antes.** `design.md` (§3.2, §4.4, §5.2 y ejemplos en §5.3) definía 4 estados de investigación para las celdas del auditor (`sin_investigar`, `sin_evidencia_suficiente`, `en_conflicto`, `con_evidencia_util`) y no exigía un campo/frase de cierre textual fijo cuando no existieran vacíos.
+- **Ahora.** Se adopta exactamente el criterio del Documento 5 (§3): el auditor determinista en PHP (sin IA) clasifica cada una de las 9 celdas (`M1`–`M9`) en **5 estados**: `no_aplica` (no genera vacío), `sin_evidencia`, `solo_sugerida` (E5 o E6), `evidencia_parcial` (E2/E4/E7 sin E1/E3) y `con_evidencia_cliente` (E1 o E3 con vigencia V1, no genera vacío). Cada vacío devuelve `celda`, `motivo` y `tarea_correctiva` (incluyendo consultas de la sección F del D0). Cuando `vacios` está vacío, `frase_cierre` devuelve obligatoria y textualmente: `"Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos"`.
+- **Motivo.** Alinear el contrato C5 y el algoritmo de `celda_matriz` con la especificación normativa y rúbrica del Documento 5 (§3 y §11) sin recurrir a IA para decidir cobertura.
