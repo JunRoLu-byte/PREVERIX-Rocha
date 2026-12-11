@@ -280,4 +280,123 @@ final class VerificadorTest extends TestCase
         $this->assertIsString($discard['motivo']);
         $this->assertNotSame('', trim($discard['motivo']));
     }
+
+    public function testVr9DescartaCorreoOCelularEnValorOTextoLiteral(): void
+    {
+        $sourceText = 'Contacto directo: demo.exf-0183@correo-personal.pe o celular 987 654 321, +51 912-345-678 y 9XX XXX XXX.';
+
+        $emailInValor = $this->baseClaim([
+            'sujeto_tipo' => 'persona',
+            'sujeto' => 'DEMO Persona',
+            'atributo' => 'canal',
+            'valor' => 'demo.exf-0183@correo-personal.pe',
+            'texto_literal' => 'Contacto directo: demo.exf-0183@correo-personal.pe',
+            'es_vacante' => false,
+        ]);
+
+        $emailInLiteralOnly = $this->baseClaim([
+            'sujeto_tipo' => 'persona',
+            'sujeto' => 'DEMO Persona',
+            'atributo' => 'canal',
+            'valor' => 'Correo directo',
+            'texto_literal' => 'Contacto directo: demo.exf-0183@correo-personal.pe',
+            'es_vacante' => false,
+        ]);
+
+        $celSpaced = $this->baseClaim([
+            'sujeto_tipo' => 'persona',
+            'sujeto' => 'DEMO Persona',
+            'atributo' => 'canal',
+            'valor' => '987 654 321',
+            'texto_literal' => 'celular 987 654 321',
+            'es_vacante' => false,
+        ]);
+
+        $celPrefixed = $this->baseClaim([
+            'sujeto_tipo' => 'persona',
+            'sujeto' => 'DEMO Persona',
+            'atributo' => 'canal',
+            'valor' => 'WhatsApp corporativo',
+            'texto_literal' => '+51 912-345-678',
+            'es_vacante' => false,
+        ]);
+
+        $celMasked = $this->baseClaim([
+            'sujeto_tipo' => 'persona',
+            'sujeto' => 'DEMO Persona',
+            'atributo' => 'canal',
+            'valor' => '9XX XXX XXX',
+            'texto_literal' => '9XX XXX XXX',
+            'es_vacante' => false,
+        ]);
+
+        $result = preverix_verificar(
+            $this->encodeResponse([$emailInValor, $emailInLiteralOnly, $celSpaced, $celPrefixed, $celMasked]),
+            $sourceText,
+            $this->baseSource()
+        );
+
+        $this->assertCount(0, $result['aceptadas']);
+        $this->assertCount(5, $result['descartadas']);
+        foreach ($result['descartadas'] as $discard) {
+            $this->assertSame('VR-9', $discard['regla']);
+        }
+
+        $safeClaim = $this->baseClaim([
+            'sujeto_tipo' => 'organizacion',
+            'sujeto' => 'Empresa Demo',
+            'atributo' => 'canal',
+            'valor' => 'Portal de proveedores (RUC 20123456789)',
+            'texto_literal' => 'Portal de proveedores (RUC 20123456789).',
+            'es_vacante' => false,
+        ]);
+        $safeResult = preverix_verificar(
+            $this->encodeResponse([$safeClaim]),
+            'Portal de proveedores (RUC 20123456789).',
+            $this->baseSource()
+        );
+        $this->assertCount(1, $safeResult['aceptadas']);
+        $this->assertCount(0, $safeResult['descartadas']);
+    }
+
+    public function testVr9DescartaJsonFijoConCorreoYCelular(): void
+    {
+        $fixedJson = <<<'JSON'
+{
+  "afirmaciones": [
+    {
+      "sujeto_tipo": "persona",
+      "sujeto": "DEMO Persona",
+      "atributo": "canal",
+      "valor": "demo.exf-0183@correo-personal.pe",
+      "texto_literal": "Escribir a demo.exf-0183@correo-personal.pe.",
+      "idioma": "es",
+      "traduccion_es": null,
+      "es_inferencia": false,
+      "es_vacante": false
+    },
+    {
+      "sujeto_tipo": "persona",
+      "sujeto": "DEMO Persona",
+      "atributo": "canal",
+      "valor": "987 654 321",
+      "texto_literal": "Llamar al celular 987 654 321.",
+      "idioma": "es",
+      "traduccion_es": null,
+      "es_inferencia": false,
+      "es_vacante": false
+    }
+  ],
+  "instrucciones_detectadas": []
+}
+JSON;
+
+        $sourceText = 'Escribir a demo.exf-0183@correo-personal.pe. Llamar al celular 987 654 321.';
+        $result = preverix_verificar($fixedJson, $sourceText, $this->baseSource());
+
+        $this->assertCount(0, $result['aceptadas']);
+        $this->assertCount(2, $result['descartadas']);
+        $this->assertSame('VR-9', $result['descartadas'][0]['regla']);
+        $this->assertSame('VR-9', $result['descartadas'][1]['regla']);
+    }
 }

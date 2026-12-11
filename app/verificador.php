@@ -142,6 +142,22 @@ function preverix_vr8_descarte(array $claim, string $rule, string $reason): arra
     return ['afirmacion' => $claim, 'regla' => $rule, 'motivo' => $reason];
 }
 
+/** Descarta afirmaciones cuyo valor o texto literal exponga un correo electrónico o número de celular. */
+function preverix_vr9_contacto_personal(array $claim): bool
+{
+    $pattern = '~[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}'
+        . '|(?<![\pL\d])(?:\+\d{1,3}[ .\-]?)?9\d{2}(?:[ .\-]?\d{3}){2}(?!\d)'
+        . '|(?<![\pL\d])\+\d{1,3}[ .\-]?(?:\(?\d{2,4}\)?[ .\-]?)?\d{3,4}[ .\-]?\d{3,4}(?!\d)'
+        . '|(?<![\pL\d])9[x*]{2}[ .\-][x*]{3}[ .\-][x*]{3}(?![\pL\d])~iu';
+    foreach (['valor', 'texto_literal'] as $field) {
+        $text = (string) ($claim[$field] ?? '');
+        if ($text !== '' && preg_match($pattern, $text) === 1) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function preverix_verificar(string $json, string $text, array $source, array $knownHashes = []): array
 {
     $response = preverix_vr1_esquema($json);
@@ -156,6 +172,8 @@ function preverix_verificar(string $json, string $text, array $source, array $kn
             [$rule, $reason] = ['VR-2', 'El fragmento literal no está en el texto fuente.'];
         } elseif (($error = preverix_vr5_experiencia_vacante($claim, $vacancies)) !== null) {
             [$rule, $reason] = ['VR-5', $error];
+        } elseif (preverix_vr9_contacto_personal($claim)) {
+            [$rule, $reason] = ['VR-9', 'La afirmación contiene un correo electrónico o número de celular personal.'];
         }
         $hash = preverix_vr7_idempotencia($claim, (string) $source['id']);
         if ($rule === null && isset($seen[$hash])) { [$rule, $reason] = ['VR-7', 'La misma afirmación ya fue registrada para esta fuente.']; }

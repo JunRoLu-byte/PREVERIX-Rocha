@@ -28,4 +28,8 @@ $fn1=['sujeto_tipo'=>'cargo','sujeto'=>'Comprador','atributo'=>'funcion','valor'
 $fn2=$fn1;$fn2['sujeto']='comprador';$fn2['valor']='Evaluar proveedores.';
 $r=preverix_verificar($encode([$fn1,$fn2]),'Funciones: evaluar proveedores.',$source);
 check(count($r['aceptadas'])===1 && $r['descartadas'][0]['regla']==='VR-7','duplicado VR-7 insensible a mayúsculas y puntuación final');
+$mail=['sujeto_tipo'=>'persona','sujeto'=>'DEMO Persona','atributo'=>'canal','valor'=>'demo.exf-0183@correo-personal.pe','texto_literal'=>'Correo: demo.exf-0183@correo-personal.pe','idioma'=>'es','traduccion_es'=>null,'es_inferencia'=>false,'es_vacante'=>false];
+$cel=['sujeto_tipo'=>'persona','sujeto'=>'DEMO Persona','atributo'=>'canal','valor'=>'9XX XXX XXX','texto_literal'=>'Celular: 987 654 321','idioma'=>'es','traduccion_es'=>null,'es_inferencia'=>false,'es_vacante'=>false];
+$r=preverix_verificar($encode([$mail,$cel]),'Correo: demo.exf-0183@correo-personal.pe Celular: 987 654 321',$source);
+check(count($r['aceptadas'])===0 && count($r['descartadas'])===2 && $r['descartadas'][0]['regla']==='VR-9' && $r['descartadas'][1]['regla']==='VR-9','VR-9 descarta correo y celular');
 echo "$checks comprobaciones offline correctas.\n";

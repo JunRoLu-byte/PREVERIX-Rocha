@@ -1,0 +1,82 @@
+{
+  "plan_r01": [
+    {
+      "paso": 1,
+      "accion": "Registro: iniciar inscripción formal en el portal de proveedores oficial registrado (dato simulado).",
+      "cargo_o_canal": "portal de proveedores",
+      "pertinencia": "alta",
+      "confianza": "E1 - Confirmado por el cliente (V2)",
+      "afirmaciones_citadas": [
+        "DEMO-D4-AFI-03f50f8b396b8e624c061195"
+      ],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 2,
+      "accion": "Categoría: homologar la línea de rejillas, estructuras y revestimientos FRP/PRFV ante el comprador de bienes simulado.",
+      "cargo_o_canal": "DEMO-CAR-003",
+      "pertinencia": "alta",
+      "confianza": "E1 - Confirmado por el cliente (V1)",
+      "afirmaciones_citadas": [
+        "DEMO-AFI-006"
+      ],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 3,
+      "accion": "Interlocutor: canalizar la acreditación comercial por vía oficial ante la jefatura de abastecimiento de bienes simulada.",
+      "cargo_o_canal": "DEMO-CAR-002",
+      "pertinencia": "alta",
+      "confianza": "E3 - Corroborado por fuentes independientes (V1)",
+      "afirmaciones_citadas": [
+        "DEMO-AFI-005"
+      ],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 4,
+      "accion": "Presentación: remitir dossier técnico de soluciones FRP/PRFV anticorrosivas para revisión del usuario técnico de mantenimiento simulado por canal oficial.",
+      "cargo_o_canal": "DEMO-CAR-008",
+      "pertinencia": "alta",
+      "confianza": "E3 - Corroborado por fuentes independientes (V1)",
+      "afirmaciones_citadas": [
+        "DEMO-AFI-016"
+      ],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 5,
+      "accion": "Evaluación: verificar titularidad vigente y resolver conflicto documental en ingeniería/confiabilidad simulada (considerando cese histórico de DEMO-P-07 en 2024 y vacante de planificación).",
+      "cargo_o_canal": "DEMO-CAR-009",
+      "pertinencia": "media",
+      "confianza": "E6 - Pendiente o en conflicto (V2)",
+      "afirmaciones_citadas": [
+        "DEMO-AFI-012"
+      ],
+      "es_verificacion": true,
+      "simulado": true
+    },
+    {
+      "paso": 6,
+      "accion": "Solicitud de cotización: verificar en fuentes oficiales la hipótesis de interlocución y aprobación técnica de compras PRFV antes de esperar una RFQ formal (sin asumir rumores de terceros como autoridad confirmada).",
+      "cargo_o_canal": "DEMO-CAR-010",
+      "pertinencia": "alta",
+      "confianza": "E5 - Sugerido por PREVERIX (V2)",
+      "afirmaciones_citadas": [
+        "DEMO-AFI-017"
+      ],
+      "es_verificacion": true,
+      "simulado": true
+    }
+  ],
+  "vacios_que_limitan_el_plan": [
+    "M1: Evidencia parcial en dirección/gerencia de compras de bienes (sin confirmación vigente E1/V1 del cliente).",
+    "M7: Evidencia parcial en dirección/gerencia de usuario técnico y mantenimiento (vacante Head of Maintenance Planning en E4/V2 sin titular confirmado).",
+    "M9: Evidencia solo sugerida o en conflicto en ingeniería/confiabilidad (DEMO-AFI-012 en E6/V2, cese de DEMO-P-07 en 2024 y rumor no confirmado sobre aprobación de PRFV)."
+  ],
+  "advertencia": "El plan no garantiza una solicitud de cotización."
+}
